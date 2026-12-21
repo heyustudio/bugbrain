@@ -34,9 +34,9 @@ export function getNodeSize(kind: BrainNode['kind']): { w: number; h: number } {
       return { w: 74, h: 56 };
     case 'split':
     case 'merge':
-      return { w: 62, h: 78 };
+      return { w: 66, h: 82 };
     case 'antenna':
-      return { w: 108, h: 96 };
+      return { w: 112, h: 98 };
   }
 }
 
@@ -128,8 +128,8 @@ interface CircuitBoardProps {
   onRedo: () => void;
 }
 
-const BOARD_W = 640;
-const BOARD_H = 310;
+const BOARD_W = 800;
+const BOARD_H = 340;
 
 export const CircuitBoard: React.FC<CircuitBoardProps> = ({
   level,

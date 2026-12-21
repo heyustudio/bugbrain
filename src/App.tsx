@@ -50,51 +50,60 @@ function saveJson(key: string, value: unknown): void {
 
 const SPOTS_BY_TOOL: Record<PaletteTool, [number, number][]> = {
   bias: [
-    [192, 48],
-    [192, 260],
-    [224, 150],
+    [220, 62],
+    [220, 278],
+    [250, 170],
   ],
   split: [
-    [182, 114],
-    [182, 206],
+    [200, 128],
+    [200, 232],
   ],
   neuron: [
-    [262, 150],
-    [252, 74],
-    [252, 224],
-    [364, 150],
-    [364, 78],
-    [364, 222],
-    [262, 148],
+    [380, 170],
+    [276, 92],
+    [276, 248],
+    [484, 170],
+    [484, 92],
+    [484, 248],
   ],
   merge: [
-    [340, 134],
-    [340, 214],
+    [430, 170],
+    [430, 258],
   ],
   antenna: [
-    [432, 154],
-    [378, 152],
-    [320, 150],
+    [564, 170],
+    [480, 170],
+    [390, 170],
   ],
 };
 
+const COLONY_NEURON_SPOTS: [number, number][] = [
+  [312, 80],
+  [312, 170],
+  [312, 260],
+  [312, 125],
+  [312, 215],
+];
+
 const FALLBACK_SPOTS: [number, number][] = [
-  [300, 150],
-  [226, 86],
-  [226, 216],
-  [376, 86],
-  [376, 216],
-  [300, 74],
-  [300, 228],
+  [380, 170],
+  [276, 92],
+  [276, 248],
+  [484, 92],
+  [484, 248],
+  [380, 80],
+  [380, 260],
 ];
 
 function pickOpenSpot(nodes: BrainNode[], tool: PaletteTool): { x: number; y: number } {
-  const candidates = [...SPOTS_BY_TOOL[tool], ...FALLBACK_SPOTS];
+  const hasSplit = nodes.some((n) => n.kind === 'split');
+  const preferred = tool === 'neuron' && hasSplit ? COLONY_NEURON_SPOTS : SPOTS_BY_TOOL[tool];
+  const candidates = [...preferred, ...FALLBACK_SPOTS];
   for (const [cx, cy] of candidates) {
-    const occupied = nodes.some((n) => Math.hypot(n.x - cx, n.y - cy) < 58);
+    const occupied = nodes.some((n) => Math.hypot(n.x - cx, n.y - cy) < 62);
     if (!occupied) return { x: cx, y: cy };
   }
-  return { x: 240 + ((nodes.length * 33) % 160), y: 78 + ((nodes.length * 41) % 150) };
+  return { x: 260 + ((nodes.length * 41) % 240), y: 80 + ((nodes.length * 47) % 180) };
 }
 
 export const App: React.FC = () => {
