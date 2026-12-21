@@ -1,0 +1,30 @@
+# Local reference materials (original Bug Brain binaries, videos, archives)
+/references/
+
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+dist-ssr/
+build/
+*.local
+
+# Logs & caches
+logs/
+*.log
+npm-debug.log*
+.cache/
+.vite/
+
+# Testing & coverage
+coverage/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
