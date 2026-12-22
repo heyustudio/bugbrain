@@ -3,6 +3,8 @@ import { assetUrl } from '../assets';
 import { sfx } from '../audio/sfx';
 import { BrainGraph } from '../engine/types';
 import { restoreBrain, sameBrain, starterBrain } from '../game/circuits';
+import { nextHint } from '../game/hints';
+import { CHAPTER_STARS, LevelRecord, result, stars } from '../game/progress';
 import { playback } from '../game/simulator';
 import { animationDuration, biteTime, snapTime } from '../iso/motion';
 import { CanopyLevelSpec, CanopyWorldState } from '../game/types';
@@ -10,6 +12,7 @@ import IsometricStage from './IsometricStage';
 import { CircuitBoard } from './CircuitBoard';
 import { Round } from './Controls';
 import { Pause, Victory } from './Modals';
+import { Story } from './Story';
 import '../styles/game.css';
 
 
@@ -17,7 +20,10 @@ type Props = {
   level: CanopyLevelSpec;
   saved?: BrainGraph;
   muted: boolean;
-  chapterCleared: boolean;
+  best?: LevelRecord;
+  total: number;
+  showReunion: boolean;
+  onSkip?: () => void;
   onEdit: (brain: BrainGraph) => void;
   onWin: (brain: BrainGraph, ticks: number) => void;
   onSound: () => void;
@@ -30,6 +36,7 @@ function playSound(world: CanopyWorldState) {
   else if (world.status === 'failed') world.failReason === 'hawk' ? sfx.hawk() : sfx.snap();
   else if (world.ateAphidThisTick) sfx.munch();
   else if (world.berryTriggered) sfx.berry();
+  else if (world.dewTriggered) sfx.dew();
   else switch (world.ladybug.action) {
     case 'freeze': sfx.freeze(); break;
     case 'walk': sfx.step(); break;
@@ -39,7 +46,7 @@ function playSound(world: CanopyWorldState) {
 
 const failure = { fall: 'Over the edge!', hawk: 'Spotted!', timeout: 'Out of moves!' };
 
-export function Puzzle({ level, saved, chapterCleared, onEdit, onWin, onMap, onNext, onSound, muted }: Props) {
+export function Puzzle({ level, saved, best, total, showReunion, onSkip, onEdit, onWin, onMap, onNext, onSound, muted }: Props) {
   const starter = useMemo(() => starterBrain(level), [level]);
   const [brain, setBrain] = useState(() => restoreBrain(level, saved));
   const [history, setHistory] = useState<BrainGraph[]>([]);
@@ -47,6 +54,7 @@ export function Puzzle({ level, saved, chapterCleared, onEdit, onWin, onMap, onN
   // The simulator is deterministic. Playing, stepping and scrubbing all read
   // the same short run, including the history of feedback loops and hawks.
   const route = useMemo(() => playback(level, brain), [level, brain]);
+  const cue = useMemo(() => nextHint(level, brain, route.at(-1), best), [level, brain, route, best]);
   const [trial, setTrial] = useState<BrainGraph>();
   const trail = useMemo(() => trial && playback(level, trial), [level, trial]);
   const [run, setRun] = useState(() => ({ tick: 0, changedAt: performance.now(), soundAt: 0 }));
@@ -54,6 +62,7 @@ export function Puzzle({ level, saved, chapterCleared, onEdit, onWin, onMap, onN
   const [playing, setPlaying] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [panel, setPanel] = useState<'menu' | 'victory' | null>(null);
+  const [gained, setGained] = useState(0);
   const [hint, setHint] = useState(false);
   const world = route[preview ?? run.tick];
   const scene = trail?.[0] ?? world;
@@ -106,8 +115,11 @@ export function Puzzle({ level, saved, chapterCleared, onEdit, onWin, onMap, onN
     setRun({ tick, changedAt: now - (scrubbed ? duration : 0),
       soundAt: tick > run.tick && next.status !== 'won' ? now + (scrubbed ? 0 : delay) : 0 });
     if (next.status === 'won') {
+      const gain = stars(result(level, brain, next.tick, best)) - stars(best);
+      setGained(gain);
       onWin(brain, next.tick);
-      level.unlocksChip ? sfx.unlock() : sfx.win();
+      if (level.unlocksChip || showReunion || (gain > 0 && total + gain === CHAPTER_STARS)) sfx.unlock();
+      else sfx.win();
     }
     if (next.status !== 'running' || scrubbed) setPlaying(false);
   }
@@ -196,22 +208,26 @@ export function Puzzle({ level, saved, chapterCleared, onEdit, onWin, onMap, onN
       </header>
 
       <section className="deck" aria-label="Ruby’s brain" inert={won}>
+        {level.lesson && !best?.solved && !dirty && !world.tick && !hint && !expanded &&
+          <p className="outcome teaching" role="status">{level.lesson}</p>}
         {!hint && failed && world.failReason && <button className="outcome" onClick={showHint}>
           {world.failReason === 'timeout' && world.tick < level.maxTicks ? 'Stuck!' : failure[world.failReason]}
           <span>Hint?</span>
         </button>}
         <CircuitBoard brain={brain} level={level} world={world}
           signals={trail?.[1] ?? world}
-          hint={hint} dismissHint={() => setHint(false)} solved={route.at(-1)?.status === 'won'}
+          hint={hint} dismissHint={() => setHint(false)} cue={cue}
           onEdit={edit} onPreview={setTrial} onPause={() => setPlaying(false)}
           playing={playing} onToggle={toggle} onReset={reset}
           expanded={expanded} onExpand={() => { sfx.click(); setExpanded(e => !e); }}
           undo={history.length ? undo : undefined} resetBoard={dirty ? resetBoard : undefined}/>
       </section>
       {panel === 'menu' && <Pause level={level} onResume={() => setPanel(null)} onMap={onMap}
-        onRestart={() => dirty ? resetBoard() : reset()} onSound={onSound} muted={muted}/>}
-      {panel === 'victory' && <Victory level={level} ticks={world.tick} brain={brain} chapterCleared={chapterCleared}
-        onReplay={reset} onMap={onMap} onNext={onNext}/>}
+        onSkip={onSkip} onRestart={() => dirty ? resetBoard() : reset()} onSound={onSound} muted={muted}/>}
+      {panel === 'victory' && (showReunion
+        ? <Story chapter="reunion" total={total} earned={stars(result(level, brain, world.tick))} onClose={onMap}/>
+        : <Victory level={level} ticks={world.tick} brain={brain} best={best} total={total} gained={gained}
+          onReplay={reset} onMap={onMap} onNext={onNext}/>)}
     </main>
   );
 }

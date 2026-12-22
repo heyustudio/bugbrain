@@ -1,4 +1,4 @@
-import { BrainGraph, BrainNode, BrainWire, cloneBrain, DiscreteWeight, PaletteBlockKind } from '../engine/types';
+import { BrainGraph, BrainNode, BrainWire, canConnectPorts, cloneBrain, DiscreteWeight, PaletteBlockKind } from '../engine/types';
 import { CanopyLevelSpec } from './types';
 
 export function wire(fromNode: string, toNode: string, weight: DiscreteWeight = 1, toPort = 'in'): BrainWire {
@@ -8,36 +8,14 @@ export function wire(fromNode: string, toNode: string, weight: DiscreteWeight = 
   };
 }
 
-// Each new puzzle brings forward the parts of the circuit the player already knows.
-// The engine's initialBrain is still the empty board for free play.
 export function starterBrain(level: CanopyLevelSpec): BrainGraph {
-  const graph = cloneBrain(level.initialBrain);
-  const { nodes, wires } = graph;
-  const neuron = (id: string, x: number, y: number, threshold: number) =>
-    nodes.push({ id, x, y, kind: 'neuron', threshold });
+  return cloneBrain(level.starter ?? level.initialBrain);
+}
 
-  switch (level.index) {
-    case 2:
-      wires.push(wire('in_ahead', 'out_walk'));
-      neuron('both', 360, 238, 1);
-      break;
-    case 3:
-    case 4:
-    case 5:
-      wires.push(wire('in_ahead', 'out_walk'));
-      break;
-    case 6:
-      neuron('left', 445, 175, 2);
-      neuron('memory', 273, 288, 1);
-      wires.push(
-        wire('in_ahead', 'out_walk'),
-        wire('in_shadow', 'out_walk', -1),
-        wire('in_left', 'left'), wire('in_ahead', 'left', -1), wire('left', 'out_turnL'),
-        wire('in_right', 'out_turnR'), wire('in_ahead', 'out_turnR', -1),
-      );
-      break;
-  }
-  return graph;
+function weightChoices(level: CanopyLevelSpec, to: BrainNode) {
+  return level.neuronBrakesOnly && to.kind === 'output'
+    ? level.allowedWeights.filter(weight => weight > 0)
+    : level.allowedWeights;
 }
 
 export function sameBrain(a: BrainGraph, b: BrainGraph): boolean {
@@ -78,9 +56,9 @@ export function restoreBrain(level: CanopyLevelSpec, saved?: BrainGraph) {
   // Refresh labels, discard removed legacy node kinds, and drop wires whose endpoints no longer exist.
   graph.nodes = [
     ...level.initialBrain.nodes.map(n => ({ ...n })),
-    ...graph.nodes.filter(n => !n.fixed && n.kind !== 'bias' && (n.kind as string) !== 'latch'),
+    ...graph.nodes.filter(n => !n.fixed && n.kind === 'neuron' && level.palette.includes(n.kind)),
   ];
-  const ids = new Set(graph.nodes.map(n => n.id));
+  const nodes = new Map(graph.nodes.map(n => [n.id, n]));
   const seen = new Set<string>();
   const wires: BrainWire[] = [];
   for (const w of graph.wires) {
@@ -94,17 +72,24 @@ export function restoreBrain(level: CanopyLevelSpec, saved?: BrainGraph) {
         }
       : w;
     const key = `${link.fromNode}:${link.fromPort}>${link.toNode}:${link.toPort}`;
-    if (ids.has(link.fromNode) && ids.has(link.toNode) && !seen.has(key)) {
-      seen.add(key);
-      wires.push(link);
-    }
+    const from = nodes.get(link.fromNode), to = nodes.get(link.toNode);
+    if (!from || !to || seen.has(key) || !canConnectPorts(from, link.fromPort, to, link.toPort)) continue;
+    if (from === to && !level.allowSelfLoop) continue;
+    const choices = weightChoices(level, to);
+    const weight = choices.includes(link.weight) ? link.weight : link.weight < 0 ? -1 : 1;
+    if (!choices.includes(weight)) continue;
+    seen.add(key);
+    wires.push(wire(from.id, to.id, weight, link.toPort));
   }
   graph.wires = wires;
   return graph;
 }
 
-export function addBlock(graph: BrainGraph, kind: PaletteBlockKind): BrainGraph {
+export function addBlock(graph: BrainGraph, kind: PaletteBlockKind, layout?: BrainGraph): BrainGraph {
   const movable = graph.nodes.filter(n => !n.fixed);
+  // A tap uses the level designer's spacing, without supplying the wiring
+  // or threshold. A drag still places the part wherever the player drops it.
+  const spot = layout?.nodes.filter(n => !n.fixed && n.kind === kind)[movable.filter(n => n.kind === kind).length];
   const spaces = [
     [360, 175], [425, 54], [425, 290], [260, 56], [260, 290], [240, 175], [480, 175],
   ];
@@ -112,7 +97,7 @@ export function addBlock(graph: BrainGraph, kind: PaletteBlockKind): BrainGraph 
   const [x, y] = spaces.reduce((best, point) => distance(point) > distance(best) ? point : best);
   let serial = 1;
   while (graph.nodes.some(n => n.id === `${kind}_${serial}`)) serial++;
-  const node: BrainNode = { id: `${kind}_${serial}`, kind, x, y };
+  const node: BrainNode = { id: `${kind}_${serial}`, kind, x: spot?.x ?? x, y: spot?.y ?? y };
   if (kind === 'neuron') node.threshold = 2;
   return { ...graph, nodes: [...graph.nodes, node] };
 }
@@ -135,7 +120,8 @@ export interface Scale {
 export function settings(level: CanopyLevelSpec, graph: BrainGraph, part: Part): Scale | undefined {
   if (part.kind === 'wire') {
     const link = graph.wires.find(w => w.id === part.id);
-    if (link) return { property: 'weight', value: link.weight, values: level.allowedWeights };
+    const to = link && graph.nodes.find(n => n.id === link.toNode);
+    if (link && to) return { property: 'weight', value: link.weight, values: weightChoices(level, to) };
     return;
   }
   const node = graph.nodes.find(n => n.id === part.id);

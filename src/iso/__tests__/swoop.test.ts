@@ -8,28 +8,30 @@ import { owl } from '../hawk';
 import { frameTerrain } from '../projection';
 import { swoopPose } from '../swoop';
 
-it.each([3, 6])('animates one dive across level %i’s consecutive freeze beats', index => {
+it.each([8, 9, 10, 17, 19, 20])('animates one dive for each stretch of shadow on level %i', index => {
   const level = CHAPTER_1_LEVELS[index - 1];
-  const brain = starterBrain(level);
-  if (index === 3) brain.wires.push(wire('in_shadow', 'out_walk', -1));
-  const route = playback(level, brain);
+  const route = playback(level, level.hintSolution);
   const frozen = route.filter(world => world.ladybug.tucked);
   const at = (i: number, t: number) => swoopPose(frozen[i], route, t, level.hawks, .5)!;
 
-  expect(at(0, 0).duck).toBe(0);
-  expect(at(0, .54)).toMatchObject({ strike: 1, duck: 1, lift: 0 });
-  for (let i = 1; i < frozen.length; i++) {
-    expect(at(i, 0).duck).toBe(at(i - 1, 1).duck);
-    expect(at(i, 0).strike).toBeCloseTo(at(i - 1, 1).strike);
-    expect(at(i, .54).strike).toBeLessThanOrEqual(at(i, 0).strike);
+  expect(frozen.length).toBeGreaterThan(0);
+  for (const [i, world] of frozen.entries()) {
+    if (!route[world.tick - 1].ladybug.tucked) {
+      expect(at(i, 0).duck).toBe(0);
+      expect(at(i, .54)).toMatchObject({ strike: 1, duck: 1, lift: 0 });
+    } else {
+      expect(at(i, 0).duck).toBe(at(i - 1, 1).duck);
+      expect(at(i, 0).strike).toBeCloseTo(at(i - 1, 1).strike);
+      expect(at(i, .54).strike).toBeLessThanOrEqual(at(i, 0).strike);
+    }
+    if (!world.sensors.skyShadow) expect(at(i, 1)).toMatchObject({ duck: 0, strike: 0, lift: 0 });
   }
-  expect(at(frozen.length - 1, 1)).toMatchObject({ duck: 0, strike: 0, lift: 0 });
 });
 
 it('keeps Ruby on the bark until the talons reach her, even on a +2 wire', () => {
-  const level = CHAPTER_1_LEVELS[2];
+  const level = CHAPTER_1_LEVELS[7];
   const brain = starterBrain(level);
-  brain.wires.push(wire('in_shadow', 'out_walk', 2));
+  brain.wires.push(wire('in_ahead', 'out_walk'), wire('in_shadow', 'out_walk', 2));
   const route = playback(level, brain);
   const caught = route.at(-1)!;
   const at = (t: number) => swoopPose(caught, route, t, level.hawks, .5)!;
@@ -39,7 +41,7 @@ it('keeps Ruby on the bark until the talons reach her, even on a +2 wire', () =>
   expect(at(1.5).lift).toBe(at(1).lift);
 });
 
-it.each([3, 6])('flies fully out of view at full size in level %i', index => {
+it.each([8, 17, 19, 20])('flies fully out of view at full size in level %i', index => {
   const level = CHAPTER_1_LEVELS[index - 1];
   const terrain = compileTerrain(level);
   const patrol = level.hawks[0];

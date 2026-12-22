@@ -32,20 +32,29 @@ export interface CanopyLayout {
 }
 
 export interface CanopyLevelSpec extends CanopyLayout {
-  scenery: 'glade' | 'brook' | 'twilight';
+  scenery: 'glade' | 'brook' | 'hollow' | 'canopy' | 'twilight';
   id: string;
   chapter: 1;
-  index: number; // 1..6
+  index: number;
   title: string;
   briefing: string;
   /** Helpful gentle hint when player clicks Hint */
   hint: string;
+  /** Short explanation shown on the first encounter with a new part. */
+  lesson?: string;
+  tutorial?: 'wire' | 'weight' | 'threshold' | 'loop';
+  showWeightBadges?: boolean;
+  allowSelfLoop?: boolean;
+  /** Practice putting brakes on the neuron before connecting it to an action. */
+  neuronBrakesOnly?: boolean;
   /** Abstraction chip unlocked upon first victory of this level */
   unlocksChip?: AbstractionChipKind;
 
   start: Facing;
   aphids: { id: string; gx: number; gy: number }[];
-  berrySigns: { gx: number; gy: number }[];
+  berrySigns: GridPoint[];
+  dewSigns: GridPoint[];
+  nest?: GridPoint;
   hawks: HawkPatrol[];
 
   /** Require remaining safe for N ticks after last aphid is eaten (catches overshoot off edges) */
@@ -62,6 +71,8 @@ export interface CanopyLevelSpec extends CanopyLayout {
     maxTicks: number;
   };
   initialBrain: BrainGraph;
+  starter?: BrainGraph;
+  hintSolution: BrainGraph;
 }
 
 export type SimStatus = 'ready' | 'running' | 'won' | 'failed';
@@ -93,6 +104,7 @@ export interface CanopyWorldState {
   trace?: TickTrace;
   /** Whether a berry sign was triggered on this tick */
   berryTriggered: boolean;
+  dewTriggered: boolean;
   /** Whether an aphid was munched on this tick */
   ateAphidThisTick: boolean;
 }

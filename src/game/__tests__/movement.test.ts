@@ -4,7 +4,7 @@ import { BrainGraph } from '../../engine/types';
 import { contact, fallTime, footPhase, movement } from '../../iso/motion';
 import { starterBrain, wire } from '../circuits';
 import { CHAPTER_1_LEVELS } from '../levels';
-import { createInitialWorldState, runCanopySimulation, sampleSensors, stepCanopyWorld } from '../simulator';
+import { isTileUnderHawk, createInitialWorldState, runCanopySimulation, sampleSensors, stepCanopyWorld } from '../simulator';
 import { advance, compileTerrain, HALF_CELL } from '../terrain';
 import { Direction } from '../types';
 
@@ -22,8 +22,9 @@ describe('Every directed exit of the canopy', () => {
     const initial = createInitialWorldState(level, terrain);
     const state = createBrainState(walking);
     // Test all four headings at each site during a gap in the hawk patrol.
-    const tick = level.index === 3 ? 8 : 0;
     for (const tile of level.deck) {
+      let tick = 0;
+      while (tick < level.maxTicks && isTileUnderHawk(level, tile.gx, tile.gy, tick)) tick++;
       for (let d = 0; d < 4; d++) {
         const dir = d as Direction;
         const { gx, gy } = tile;
@@ -55,9 +56,9 @@ describe('Every directed exit of the canopy', () => {
   });
 
   it('a positive hawk wire still moves Ruby and the hawk catches her', () => {
-    const level = CHAPTER_1_LEVELS[2];
+    const level = CHAPTER_1_LEVELS[7];
     const wrong = starterBrain(level);
-    wrong.wires.push(wire('in_shadow', 'out_walk', 1));
+    wrong.wires.push(wire('in_ahead', 'out_walk'), wire('in_shadow', 'out_walk', 1));
     expect(runCanopySimulation(level, wrong).finalWorld.failReason).toBe('hawk');
   });
 

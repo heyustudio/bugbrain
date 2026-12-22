@@ -42,17 +42,24 @@ export const PRELOAD_MANIFEST: readonly PreloadItem[] = [
   { id: 'img-plaque', kind: 'image', path: 'assets/forest/plaque.webp', weight: 66, wave: 1 },
   { id: 'img-cheer', kind: 'image', path: 'assets/forest/cheer.webp', weight: 40, wave: 1 },
 
-  // Wave 1b: Trail map & level backdrops
-  { id: 'img-map', kind: 'image', path: 'assets/forest/map.webp', weight: 580, wave: 1 },
-  { id: 'img-map-tall', kind: 'image', path: 'assets/forest/map-tall.webp', weight: 578, wave: 1 },
+  // Wave 1b: The climb, storybook and playable elevations
+  { id: 'img-crown-nest', kind: 'image', path: 'assets/forest/crown-nest.webp', weight: 197, wave: 1 },
+  { id: 'img-oak', kind: 'image', path: 'assets/forest/oak.webp', weight: 1124, wave: 1 },
+  { id: 'img-tumble', kind: 'image', path: 'assets/forest/tumble.webp', weight: 160, wave: 1 },
+  { id: 'img-roots', kind: 'image', path: 'assets/forest/roots.webp', weight: 192, wave: 1 },
+  { id: 'img-reunion', kind: 'image', path: 'assets/forest/reunion.webp', weight: 198, wave: 1 },
+  { id: 'img-bough', kind: 'image', path: 'assets/forest/bough.webp', weight: 126, wave: 1 },
+  { id: 'img-hollow', kind: 'image', path: 'assets/forest/hollow.webp', weight: 177, wave: 1 },
+  { id: 'img-canopy', kind: 'image', path: 'assets/forest/canopy.webp', weight: 109, wave: 1 },
   { id: 'img-glade', kind: 'image', path: 'assets/forest/glade.webp', weight: 219, wave: 1 },
   { id: 'img-brook', kind: 'image', path: 'assets/forest/brook.webp', weight: 271, wave: 1 },
-  { id: 'img-twilight', kind: 'image', path: 'assets/forest/twilight.webp', weight: 243, wave: 1 },
+  { id: 'img-twilight', kind: 'image', path: 'assets/forest/twilight.webp', weight: 146, wave: 1 },
   { id: 'img-understory', kind: 'image', path: 'assets/forest/understory.webp', weight: 166, wave: 1 },
 
   // Wave 1c: Circuit board & sensor symbols
   { id: 'img-board', kind: 'image', path: 'assets/forest/board.webp', weight: 175, wave: 1 },
   { id: 'img-hawk', kind: 'image', path: 'assets/forest/hawk.webp', weight: 46, wave: 1 },
+  { id: 'img-dew', kind: 'image', path: 'assets/forest/dew.webp', weight: 7, wave: 1 },
   { id: 'img-berry', kind: 'image', path: 'assets/forest/berry.webp', weight: 16, wave: 1 },
   { id: 'img-bolt', kind: 'image', path: 'assets/forest/bolt.webp', weight: 14, wave: 1 },
 

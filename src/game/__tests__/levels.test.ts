@@ -1,205 +1,167 @@
 import { describe, expect, it } from 'vitest';
-import { cloneBrain, countPlaceableNodes } from '../../engine/types';
-import { CHAPTER_1_LEVELS } from '../levels';
+import { BrainGraph, cloneBrain, countPlaceableNodes } from '../../engine/types';
+import { addBlock, settings, starterBrain, tune, wire } from '../circuits';
+import { CHAPTER_1_LEVELS as levels } from '../levels';
+import { result, stars } from '../progress';
 import { runCanopySimulation } from '../simulator';
 
-describe('Chapter 1 (Ladybug — Sunlit Canopy) — All 6 Levels', () => {
-  it('Level 1 (Full Steam Ahead): wins with 1 direct +1 wire, fails when unwired', () => {
-    const lv = CHAPTER_1_LEVELS[0];
-    // Unwired fails by timeout
-    expect(runCanopySimulation(lv, lv.initialBrain).finalWorld.status).toBe('failed');
+function run(number: number, brain: BrainGraph = levels[number - 1].hintSolution) {
+  return runCanopySimulation(levels[number - 1], brain);
+}
 
-    // Canonical solution: Branch Ahead (+1) -> Walk
-    const brain = cloneBrain(lv.initialBrain);
-    brain.wires.push({
-      id: 'w1',
-      fromNode: 'in_ahead',
-      fromPort: 'out',
-      toNode: 'out_walk',
-      toPort: 'in',
-      weight: 1,
-    });
-
-    const { finalWorld } = runCanopySimulation(lv, brain);
-    expect(finalWorld.status).toBe('won');
-    expect(finalWorld.eatenAphidIds.length).toBe(3);
-    expect(finalWorld.tick).toBeLessThanOrEqual(lv.par.maxTicks);
-    expect(countPlaceableNodes(brain)).toBeLessThanOrEqual(lv.par.maxBlocks);
+describe('Climbing Home', () => {
+  it('paces the climb, limits scaffolding to introductions and keeps the finale clean', () => {
+    expect(levels).toHaveLength(20);
+    expect(new Set(levels.map(l => l.id)).size).toBe(20);
+    expect(levels.map(l => l.index)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
+    expect(levels.map(l => l.scenery)).toEqual([
+      ...Array(4).fill('glade'), ...Array(3).fill('brook'), ...Array(4).fill('hollow'),
+      ...Array(4).fill('canopy'), ...Array(5).fill('twilight'),
+    ]);
+    expect(levels.filter(l => l.starter).map(l => l.index)).toEqual([3, 12, 16]);
+    expect(levels.filter(l => l.tutorial).map(l => l.tutorial)).toEqual(['wire', 'weight', 'threshold', 'loop']);
+    expect(levels.slice(0, 11).every(l => !l.palette.length)).toBe(true);
+    expect(levels.find(l => l.allowSelfLoop)?.index).toBe(16);
+    expect(levels.find(l => l.dewSigns.length)?.index).toBe(18);
+    expect(levels.find(l => l.allowedWeights.includes(2))?.index).toBe(15);
   });
 
-  it('Level 2 (Twin Branches): OR/single-side wires take decoy stubs; Threshold >= 2 AND Neuron wins', () => {
-    const lv = CHAPTER_1_LEVELS[1];
-
-    // Naive direct wire Right -> Turn R takes early decoy stub (1,3) and fails
-    const naiveRight = cloneBrain(lv.initialBrain);
-    naiveRight.wires.push(
-      { id: 'w1', fromNode: 'in_ahead', fromPort: 'out', toNode: 'out_walk', toPort: 'in', weight: 1 },
-      { id: 'w2', fromNode: 'in_right', fromPort: 'out', toNode: 'out_turnR', toPort: 'in', weight: 1 },
-    );
-    expect(runCanopySimulation(lv, naiveRight).finalWorld.status).toBe('failed');
-
-    // Threshold 1 (OR gate) also takes early decoy stub and fails
-    const orGate = cloneBrain(lv.initialBrain);
-    orGate.nodes.push({ id: 'n1', kind: 'neuron', threshold: 1, x: 360, y: 238 });
-    orGate.wires.push(
-      { id: 'w1', fromNode: 'in_ahead', fromPort: 'out', toNode: 'out_walk', toPort: 'in', weight: 1 },
-      { id: 'w2', fromNode: 'in_left', fromPort: 'out', toNode: 'n1', toPort: 'in', weight: 1 },
-      { id: 'w3', fromNode: 'in_right', fromPort: 'out', toNode: 'n1', toPort: 'in', weight: 1 },
-      { id: 'w4', fromNode: 'n1', fromPort: 'out', toNode: 'out_turnR', toPort: 'in', weight: 1 },
-    );
-    expect(runCanopySimulation(lv, orGate).finalWorld.status).toBe('failed');
-
-    // Proper solution: Left + Right -> Neuron (threshold >= 2) -> Turn R
-    const brain = cloneBrain(orGate);
-    brain.nodes.find((n) => n.id === 'n1')!.threshold = 2;
-
-    const { finalWorld } = runCanopySimulation(lv, brain);
-    expect(finalWorld.status).toBe('won');
-    expect(finalWorld.eatenAphidIds.length).toBe(3);
-    expect(finalWorld.tick).toBeLessThanOrEqual(lv.par.maxTicks);
-    expect(countPlaceableNodes(brain)).toBeLessThanOrEqual(lv.par.maxBlocks);
-  });
-
-  it('Level 3 (Eye in the Sky): walking under hawk fails; -1 inhibition freezes safely & wins', () => {
-    const lv = CHAPTER_1_LEVELS[2];
-
-    // Without hawk inhibition -> spotted!
-    const reckless = cloneBrain(lv.initialBrain);
-    reckless.wires.push({
-      id: 'w1',
-      fromNode: 'in_ahead',
-      fromPort: 'out',
-      toNode: 'out_walk',
-      toPort: 'in',
-      weight: 1,
-    });
-    const recklessRes = runCanopySimulation(lv, reckless).finalWorld;
-    expect(recklessRes.status).toBe('failed');
-    expect(recklessRes.failReason).toBe('hawk');
-
-    // With Sky Shadow (-1) -> freezes under shadow and wins!
-    const brain = cloneBrain(lv.initialBrain);
-    brain.wires.push(
-      { id: 'w1', fromNode: 'in_ahead', fromPort: 'out', toNode: 'out_walk', toPort: 'in', weight: 1 },
-      { id: 'w2', fromNode: 'in_shadow', fromPort: 'out', toNode: 'out_walk', toPort: 'in', weight: -1 },
-    );
-    const { finalWorld, history } = runCanopySimulation(lv, brain);
-    expect(finalWorld.status).toBe('won');
-    expect(history.some((w) => w.ladybug.tucked)).toBe(true);
-    expect(finalWorld.tick).toBeLessThanOrEqual(lv.par.maxTicks);
-    expect(countPlaceableNodes(brain)).toBeLessThanOrEqual(lv.par.maxBlocks);
-  });
-
-  it('Level 4 (A Turn for the Better): Bias -> Walk falls; Ahead -> Walk + NOT-gate Turn R wins within par', () => {
-    const lv = CHAPTER_1_LEVELS[3];
-
-    // Constant Walk without sensing Ahead walks right off the corner edge
-    const reckless = cloneBrain(lv.initialBrain);
-    reckless.wires.push({
-      id: 'w1', fromNode: 'power', fromPort: 'out', toNode: 'out_walk', toPort: 'in', weight: 1,
-    });
-    expect(runCanopySimulation(lv, reckless).finalWorld.failReason).toBe('fall');
-
-    // Canonical solution: Ahead (+1) -> Walk, Bias (+1) + Ahead (-1) -> Turn R
-    const brain = cloneBrain(lv.initialBrain);
-    brain.wires.push(
-      { id: 'w1', fromNode: 'in_ahead', fromPort: 'out', toNode: 'out_walk', toPort: 'in', weight: 1 },
-      { id: 'w2', fromNode: 'power', fromPort: 'out', toNode: 'out_turnR', toPort: 'in', weight: 1 },
-      { id: 'w3', fromNode: 'in_ahead', fromPort: 'out', toNode: 'out_turnR', toPort: 'in', weight: -1 },
-    );
-
-    const { finalWorld } = runCanopySimulation(lv, brain);
-    expect(finalWorld.status).toBe('won');
-    expect(finalWorld.eatenAphidIds.length).toBe(4);
-    expect(finalWorld.tick).toBeLessThanOrEqual(lv.par.maxTicks);
-    expect(countPlaceableNodes(brain)).toBeLessThanOrEqual(lv.par.maxBlocks);
-
-    // Reversing with Turn L still solves via U-turn, but exceeds par ticks
-    const slow = cloneBrain(brain);
-    for (const w of slow.wires) {
-      if (w.toNode === 'out_turnR') w.toNode = 'out_turnL';
+  it.each(levels)('$title has an achievable par and every example wire does real work', level => {
+    const { hintSolution: brain, par, index } = level;
+    expect(run(index, level.initialBrain).finalWorld.status).toBe('failed');
+    const { finalWorld: world } = run(index);
+    expect(world.status).toBe('won');
+    expect(world.eatenAphidIds).toHaveLength(level.aphids.length);
+    expect(world.tick).toBe(par.maxTicks);
+    expect(countPlaceableNodes(brain)).toBe(par.maxBlocks);
+    for (const link of brain.wires) {
+      const other = { nodes: brain.nodes, wires: brain.wires.filter(w => w !== link) };
+      expect(run(index, other).finalWorld.status, link.id).toBe('failed');
     }
-    const slowRes = runCanopySimulation(lv, slow).finalWorld;
-    expect(slowRes.status).toBe('won');
-    expect(slowRes.tick).toBeGreaterThan(lv.par.maxTicks);
   });
 
-  it('Level 5 (New Directions): navigates both L & R branches with Ahead inhibiting turns', () => {
-    const lv = CHAPTER_1_LEVELS[4];
-
-    // Without Ahead inhibition, turning right puts the previous branch on the right and loops back
-    const naive = cloneBrain(lv.initialBrain);
-    naive.wires.push(
-      { id: 'w1', fromNode: 'in_ahead', fromPort: 'out', toNode: 'out_walk', toPort: 'in', weight: 1 },
-      { id: 'w2', fromNode: 'in_left', fromPort: 'out', toNode: 'out_turnL', toPort: 'in', weight: 1 },
-      { id: 'w3', fromNode: 'in_right', fromPort: 'out', toNode: 'out_turnR', toPort: 'in', weight: 1 },
-    );
-    expect(runCanopySimulation(lv, naive).finalWorld.status).toBe('failed');
-
-    // Canonical 0-block solution
-    const brain = cloneBrain(naive);
-    brain.wires.push(
-      { id: 'w4', fromNode: 'in_ahead', fromPort: 'out', toNode: 'out_turnL', toPort: 'in', weight: -1 },
-      { id: 'w5', fromNode: 'in_ahead', fromPort: 'out', toNode: 'out_turnR', toPort: 'in', weight: -1 },
-    );
-
-    const { finalWorld } = runCanopySimulation(lv, brain);
-    expect(finalWorld.status).toBe('won');
-    expect(finalWorld.eatenAphidIds.length).toBe(4);
-    expect(finalWorld.tick).toBeLessThanOrEqual(lv.par.maxTicks);
-    expect(countPlaceableNodes(brain)).toBeLessThanOrEqual(lv.par.maxBlocks);
+  it('needs a first turn, then a brake, then both kinds of turn', () => {
+    for (const n of [2, 3, 4]) {
+      const brain = cloneBrain(levels[n - 1].initialBrain);
+      brain.wires = levels[n - 2].hintSolution.wires;
+      expect(run(n, brain).finalWorld.status).toBe('failed');
+    }
+    const bounce = run(3, starterBrain(levels[2]));
+    expect(bounce.history.some(w => w.ladybug.dir === 2)).toBe(true);
+    expect(run(4).history.map(w => w.ladybug.action)).toContain('turnL');
   });
 
-  it('Level 6 (Canopy Explorer Finale): requires self-loop memory & hawk freeze', () => {
-    const lv = CHAPTER_1_LEVELS[5];
+  it('rewards the quicker way round the ring but accepts a slower reverse circuit', () => {
+    const ring = levels[4];
+    const reverse = cloneBrain(ring.hintSolution);
+    reverse.wires = reverse.wires.map(w => w.toNode === 'out_turnR' ? wire(w.fromNode, 'out_turnL', w.weight) : w);
+    const slow = run(5, reverse).finalWorld;
+    expect(slow.status).toBe('won');
+    expect(stars(result(ring, reverse, slow.tick))).toBe(2);
+    const reckless = { ...ring.initialBrain, wires: [wire('power', 'out_walk')] };
+    expect(run(5, reckless).finalWorld.failReason).toBe('fall');
+    expect(run(6, ring.hintSolution).history.filter(w => w.ladybug.action === 'turnR')).toHaveLength(2);
+    expect(run(7, ring.hintSolution).finalWorld.status).toBe('failed');
+    expect(run(11, ring.hintSolution).finalWorld.status).toBe('won');
+  });
 
-    // Stateless always-right brain takes the wrong branch at Fork B and fails!
-    const alwaysRight = cloneBrain(lv.initialBrain);
-    alwaysRight.wires.push(
-      { id: 'w1', fromNode: 'in_ahead', fromPort: 'out', toNode: 'out_walk', toPort: 'in', weight: 1 },
-      { id: 'w2', fromNode: 'in_shadow', fromPort: 'out', toNode: 'out_walk', toPort: 'in', weight: -1 },
-      { id: 'w3', fromNode: 'in_right', fromPort: 'out', toNode: 'out_turnR', toPort: 'in', weight: 1 },
-      { id: 'w4', fromNode: 'in_ahead', fromPort: 'out', toNode: 'out_turnR', toPort: 'in', weight: -1 },
-    );
-    const wrongRes = runCanopySimulation(lv, alwaysRight).finalWorld;
-    expect(wrongRes.status).toBe('failed');
-    expect(wrongRes.ladybug.gx).toBe(1);
-    expect(wrongRes.ladybug.gy).toBe(8);
+  it('requires progressively more brakes, then leaves the spiral in peace', () => {
+    for (const [i, count] of [1, 2, 3].entries()) {
+      const level = levels[7 + i];
+      const brain = level.hintSolution;
+      const brakes = brain.wires.filter(w => w.fromNode === 'in_shadow');
+      expect(brakes).toHaveLength(count);
+      for (const brake of brakes) {
+        const reckless = { ...brain, wires: brain.wires.filter(w => w !== brake) };
+        expect(run(level.index, reckless).finalWorld.failReason).toBe('hawk');
+      }
+    }
+    const [first, second] = levels[9].hawks;
+    expect(first.phaseOffset).not.toBe(second.phaseOffset);
+    for (const bird of [first, second]) {
+      const one = { ...levels[9], hawks: [bird] };
+      expect(runCanopySimulation(one, one.hintSolution).history.some(w => w.ladybug.tucked)).toBe(true);
+    }
+    expect(levels[10].hawks).toHaveLength(0);
+  });
 
-    // Canonical Hand-Wired Self-Loop Memory Solution (2 neurons)
-    const brain = cloneBrain(lv.initialBrain);
-    brain.nodes.push(
-      { id: 'n_left', kind: 'neuron', threshold: 2, x: 445, y: 175 },
-      { id: 'n_mem', kind: 'neuron', threshold: 1, x: 273, y: 288 },
-    );
-    brain.wires.push(
-      // Walk + Hawk Freeze
-      { id: 'w1', fromNode: 'in_ahead', fromPort: 'out', toNode: 'out_walk', toPort: 'in', weight: 1 },
-      { id: 'w2', fromNode: 'in_shadow', fromPort: 'out', toNode: 'out_walk', toPort: 'in', weight: -1 },
-      // Self-loop Berry Memory
-      { id: 'wm1', fromNode: 'in_berry', fromPort: 'out', toNode: 'n_mem', toPort: 'in', weight: 1 },
-      { id: 'wm2', fromNode: 'n_mem', fromPort: 'out', toNode: 'n_mem', toPort: 'in', weight: 1 },
-      // Turn L when Branch L == 1 AND Ahead == 0 AND Memory == 1
-      { id: 'wl1', fromNode: 'in_left', fromPort: 'out', toNode: 'n_left', toPort: 'in', weight: 1 },
-      { id: 'wl2', fromNode: 'in_ahead', fromPort: 'out', toNode: 'n_left', toPort: 'in', weight: -1 },
-      { id: 'wl3', fromNode: 'n_mem', fromPort: 'out', toNode: 'n_left', toPort: 'in', weight: 1 },
-      { id: 'wl4', fromNode: 'n_left', fromPort: 'out', toNode: 'out_turnL', toPort: 'in', weight: 1 },
-      // Turn R when Branch R == 1 AND Ahead == 0 AND Memory == 0
-      { id: 'wr1', fromNode: 'in_right', fromPort: 'out', toNode: 'out_turnR', toPort: 'in', weight: 1 },
-      { id: 'wr2', fromNode: 'in_ahead', fromPort: 'out', toNode: 'out_turnR', toPort: 'in', weight: -1 },
-      { id: 'wr3', fromNode: 'n_mem', fromPort: 'out', toNode: 'out_turnR', toPort: 'in', weight: -1 },
-    );
+  it('rejects single sides, OR and an unfiltered crossroads', () => {
+    const twins = levels[11];
+    const direct = [wire('in_ahead', 'out_walk'), wire('in_right', 'out_turnR')];
+    expect(run(12, { ...twins.initialBrain, wires: direct }).finalWorld.status).toBe('failed');
+    const or = tune(twins.hintSolution, { kind: 'node', id: 'both' }, 1);
+    expect(run(12, or).finalWorld.status).toBe('failed');
+    expect(run(13, twins.hintSolution).finalWorld.status).toBe('failed');
+    for (const level of [levels[12], levels[14]]) {
+      // These isolated exercises give the brake to the neuron. The earlier
+      // three-wire direct corner trick must not be available here.
+      const graph = { ...level.initialBrain, wires: [wire('in_ahead', 'out_turnR')] };
+      expect(settings(level, graph, { kind: 'wire', id: graph.wires[0].id })?.values).not.toContain(-1);
+    }
+    expect(run(14).history.find(w => w.ladybug.action === 'turnL')?.sensors.berrySign).toBe(1);
+  });
 
-    const { finalWorld, history } = runCanopySimulation(lv, brain);
-    expect(finalWorld.status).toBe('won');
-    expect(finalWorld.eatenAphidIds.length).toBe(4);
-    expect(history.some((w) => w.ladybug.tucked)).toBe(true);
-    expect(finalWorld.tick).toBeLessThanOrEqual(lv.par.maxTicks);
-    expect(countPlaceableNodes(brain)).toBeLessThanOrEqual(lv.par.maxBlocks);
+  it('needs both double weights for the compact example but allows a two-neuron solution', () => {
+    const level = levels[14];
+    for (const w of level.hintSolution.wires.filter(w => Math.abs(w.weight) === 2)) {
+      const weak = tune(level.hintSolution, { kind: 'wire', id: w.id }, Math.sign(w.weight));
+      expect(run(15, weak).finalWorld.status).toBe('failed');
+    }
+    const fallback = addBlock(level.hintSolution, 'neuron');
+    fallback.nodes.at(-1)!.threshold = 1;
+    fallback.wires = [
+      wire('in_ahead', 'out_walk'), wire('in_left', 'both'), wire('in_right', 'both'),
+      wire('in_ahead', 'both', -1), wire('both', 'out_turnR'),
+      wire('in_berry', 'neuron_1'), wire('in_ahead', 'neuron_1', -1), wire('neuron_1', 'out_turnR'),
+    ];
+    const win = run(15, fallback).finalWorld;
+    expect(win.status).toBe('won');
+    expect(stars(result(level, fallback, win.tick))).toBe(2);
+  });
 
-    // Without hawk freeze wire, the hawk catches the ladybug on the bridge!
-    const noHawkBrain = cloneBrain(brain);
-    noHawkBrain.wires = noHawkBrain.wires.filter((w) => w.id !== 'w2');
-    expect(runCanopySimulation(lv, noHawkBrain).finalWorld.failReason).toBe('hawk');
+  it.each(levels.slice(15))('$title needs a lasting memory, including while ducking', level => {
+    const { history, finalWorld } = run(level.index);
+    const start = history.findIndex(w => w.berryTriggered);
+    const end = history.findIndex(w => w.dewTriggered);
+    expect(start).toBeGreaterThan(0);
+    const lit = history.slice(start + 1, end < 0 ? undefined : end + 1);
+    expect(lit.length).toBeGreaterThan(1);
+    expect(lit.every(w => w.trace?.nodeValues.memory === 1)).toBe(true);
+    expect(lit.some(w => w.ladybug.tucked)).toBe(!!level.hawks.length);
+    if (level.dewSigns.length) {
+      expect(end).toBeGreaterThan(start);
+      expect(history.slice(end + 1).every(w => w.trace?.nodeValues.memory === 0)).toBe(true);
+      expect(history[end + 1].trace?.nodeValues.in_dew).toBe(1);
+      expect(history.filter(w => w.dewTriggered)).toHaveLength(1);
+    }
+    if (level.nest) expect(finalWorld.ladybug).toMatchObject(level.nest);
+  });
+
+  it('rejects a stateless fork rule, a sticky loop after dew and the previous brain at the crown', () => {
+    expect(run(16, levels[13].hintSolution).finalWorld.status).toBe('failed');
+    expect(run(17, levels[15].hintSolution).finalWorld.failReason).toBe('hawk');
+    expect(run(18, levels[15].hintSolution).finalWorld.status).toBe('failed');
+    expect(run(19, levels[17].hintSolution).finalWorld.failReason).toBe('hawk');
+    expect(run(20, levels[18].hintSolution).finalWorld.status).toBe('failed');
+    expect(run(20, tune(levels[19].hintSolution, { kind: 'node', id: 'both' }, 1)).finalWorld.status).toBe('failed');
+  });
+
+  it('lets a right-only memory backtrack on the bridge but makes it revisit a decoy without the dew reset', () => {
+    for (const level of levels.slice(15, 19)) {
+      const detour = {
+        nodes: level.hintSolution.nodes,
+        wires: [
+          wire('in_ahead', 'out_walk'), wire('in_berry', 'memory'), wire('memory', 'memory'),
+          wire('in_right', 'out_turnR'), wire('memory', 'out_turnR'), wire('in_ahead', 'out_turnR', -2),
+          ...level.hawks.length ? [wire('in_shadow', 'out_walk', -1), wire('in_shadow', 'out_turnR', -2)] : [],
+        ],
+      };
+      const world = run(level.index, detour).finalWorld;
+      if (level.dewSigns.length) expect(world.status).toBe('failed');
+      else {
+        expect(world.status).toBe('won');
+        expect(stars(result(level, detour, world.tick))).toBe(2);
+      }
+    }
   });
 });

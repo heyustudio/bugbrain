@@ -54,7 +54,7 @@ export function createScene(level: CanopyLevelSpec) {
   const loader = new TextureLoader();
   let dirty = true;
   const texture = (path: string) => loader.load(path, () => { dirty = true; });
-  const { signs, upper, bark, heightAt } = woodland(scene, terrain, level.berrySigns,
+  const { signs, upper, bark, heightAt } = woodland(scene, terrain, level,
     texture(assetUrl('assets/forest/heartwood.webp')), texture(assetUrl('assets/forest/bark.webp')));
   tree(surroundings, terrain, bark, footprint(terrain).yaw);
   const shadows = shadowOnWood(upper, level.hawks);
@@ -87,9 +87,9 @@ export function createScene(level: CanopyLevelSpec) {
       const hidden = world.eatenAphidIds.includes(p.id) && (!eating || motion.t >= biteTime);
       tick({ gx: motion.x, gy: motion.z }, time, hidden, view.yaw, view.elevation);
     }
-    signs.forEach((sign, i) => {
-      const point = level.berrySigns[i];
-      sign.visible = Math.hypot(point.gx - motion.x, point.gy - motion.z) > .43;
+    signs.forEach(({ mesh, point }) => {
+      mesh.visible = Math.hypot(point.gx - motion.x, point.gy - motion.z) > .43;
+      mesh.rotation.y = view.yaw;
     });
     for (const bird of birds) bird(world, motion.t, pose, view);
     particles(world, trail, elapsed, tickMs, time, view.unit);

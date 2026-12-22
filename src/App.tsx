@@ -5,7 +5,8 @@ import { LoadingBar } from './components/LoadingScreen';
 import { Home, LevelMap } from './components/Menu';
 import { Puzzle } from './components/Puzzle';
 import { CHAPTER_1_LEVELS } from './game/levels';
-import { Campaign, loadCampaign, result, saveChanges } from './game/progress';
+import { Campaign, clearLevel, loadCampaign, saveChanges, skipLevel, totalStars } from './game/progress';
+import { Story } from './components/Story';
 
 type Page = 'home' | 'map' | number;
 type BootPhase = 'loading' | 'exiting' | 'ready';
@@ -26,7 +27,10 @@ export function App() {
   const [preload, setPreload] = useState<PreloadProgress>(INITIAL_PROGRESS);
   const [page, setPage] = useState<Page>('home');
   const [campaign, setCampaign] = useState(loadCampaign);
-  const { progress, brains, chips, muted } = campaign;
+  const [story, setStory] = useState<'opening' | 'reunion'>();
+  const { progress, brains, muted, storySeen, reunionSeen } = campaign;
+  const home = !!progress[CHAPTER_1_LEVELS.at(-1)!.id]?.solved;
+  const tally = totalStars(progress);
 
   useEffect(() => {
     let active = true;
@@ -70,18 +74,22 @@ export function App() {
 
   useEffect(() => {
     function goBack(e: KeyboardEvent) {
-      if (page === 'map' && e.key === 'Escape') navigate('home');
+      if (page === 'map' && !story && e.key === 'Escape') navigate('home');
     }
     window.addEventListener('keydown', goBack);
     return () => window.removeEventListener('keydown', goBack);
-  }, [page]);
+  }, [page, story]);
 
   if (page === 'home') {
     return (
       <Home
         muted={muted}
         onSound={toggleSound}
-        onPlay={() => navigate('map')}
+        onPlay={() => {
+          if (home && !reunionSeen) setStory('reunion');
+          else if (!storySeen) setStory('opening');
+          navigate('map');
+        }}
         phase={boot}
         fromBoot={fromBoot}
         loadingBar={boot !== 'ready'
@@ -91,23 +99,28 @@ export function App() {
     );
   }
 
-  if (page === 'map') return <LevelMap progress={progress} onHome={() => navigate('home')} onChoose={navigate}/>;
+  if (page === 'map') return <>
+    <LevelMap campaign={campaign} onHome={() => navigate('home')} onChoose={navigate} onStory={setStory}/>
+    {story && <Story chapter={story} total={tally} onClose={() => {
+      update(story === 'opening' ? { storySeen: true } : { reunionSeen: true });
+      setStory(undefined);
+    }}/>}
+  </>;
 
-  const level = CHAPTER_1_LEVELS[page];
+  const level = CHAPTER_1_LEVELS[page - 1];
+  const skip = skipLevel(campaign, level);
+  const next = CHAPTER_1_LEVELS[page];
   return (
     <Puzzle key={level.id} level={level} saved={brains[level.id]} muted={muted} onSound={toggleSound}
-      chapterCleared={CHAPTER_1_LEVELS.every(item => progress[item.id]?.solved)}
+      total={tally} best={progress[level.id]} showReunion={!next && !reunionSeen}
       onEdit={brain => update({ brains: { ...brains, [level.id]: brain } })}
-      onWin={(brain, ticks) => {
-        const best = result(level, brain, ticks, progress[level.id]);
-        const earned = level.unlocksChip;
-        update({
-          progress: { ...progress, [level.id]: best },
-          chips: earned && !chips.includes(earned) ? [...chips, earned] : chips,
-        });
+      onWin={(brain, ticks) => update(clearLevel(campaign, level, brain, ticks))}
+      onMap={() => {
+        if (!next && home && !reunionSeen) update({ reunionSeen: true });
+        navigate('map');
       }}
-      onMap={() => navigate('map')}
-      onNext={page < CHAPTER_1_LEVELS.length - 1 ? () => navigate(page + 1) : undefined}
+      onSkip={skip && (() => { update(skip); navigate('map'); })}
+      onNext={next && (() => navigate(next.index))}
     />
   );
 }

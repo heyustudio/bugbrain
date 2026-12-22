@@ -92,6 +92,11 @@ class CanopySoundEngine {
     this.playTone(987.77, 0.16, 'triangle', 0.08, 1318.5, 0.07);
   }
 
+  dew() {
+    this.playTone(1568, .11, 'sine', .07, 1175);
+    this.playTone(1175, .22, 'sine', .068, 784, .08);
+  }
+
   freeze() {
     this.playTone(392, 0.09, 'sine', 0.045, 330);
   }

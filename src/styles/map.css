@@ -1,0 +1,157 @@
+.map {
+  --climb: 1;
+  --oak-width: clamp(894px, 100vw, 1500px);
+  --oak-height: calc(var(--oak-width) * 3);
+  --size: clamp(74px, 8.6vw, 122px);
+  background: #092721;
+}
+.map::before {
+  position: absolute;
+  content: '';
+  width: 110%;
+  left: -5%;
+  height: 235%;
+  background: url('/assets/forest/oak.webp') center / 100% 100%;
+  transform: translateY(calc(var(--climb) * -56%));
+  filter: blur(13px) brightness(.75);
+}
+.oak-scroll {
+  position: absolute;
+  inset: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+  scrollbar-color: #ffd06399 transparent;
+}
+.oak-scroll:focus-visible { outline: none; }
+.trail {
+  position: relative;
+  left: 50%;
+  translate: -50%;
+  height: var(--oak-height);
+  width: var(--oak-width);
+  background: url('/assets/forest/oak.webp') center / 100% 100%;
+}
+@media (min-width: 1501px) {
+  .trail { mask-image: linear-gradient(90deg, transparent, black 11% 89%, transparent); }
+}
+.oak-leaves { position: absolute; inset: 0; pointer-events: none; }
+.oak-leaves::before, .oak-leaves::after {
+  content: '';
+  position: absolute;
+  width: min(26vw, 52vh);
+  aspect-ratio: 2/3;
+  background: url('/assets/forest/bough.webp') center / contain no-repeat;
+  filter: drop-shadow(0 22px 15px #00120bb3) brightness(calc(.68 + .27 * var(--climb)));
+  left: -7%;
+  top: -4%;
+  transform: translateY(calc(88vh - var(--climb) * 135vh));
+}
+.oak-leaves::after {
+  right: -6%;
+  left: auto;
+  transform: translateY(calc(124vh - var(--climb) * 87vh)) scaleX(-1) rotate(-19deg);
+}
+.climb-path {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  stroke-linecap: round;
+  fill: none;
+}
+.climb-path .groove { stroke: #6b2b0acc; stroke-width: 15; }
+.climb-path .unreached { stroke: #ffdfa1; stroke-width: 7; stroke-dasharray: 1 16; }
+.climb-path .climbed {
+  stroke: #fff3a2;
+  stroke-width: 8;
+  filter: drop-shadow(0 0 4px #ffd500) drop-shadow(0 0 9px #ff9000);
+}
+.map .stop {
+  position: absolute;
+  translate: -50% -50%;
+  border-radius: 50%;
+  touch-action: pan-y;
+  scroll-margin-block: 21vh;
+}
+.map .marker {
+  width: var(--size);
+  height: calc(1.04 * var(--size));
+  position: relative;
+  padding-bottom: .18em;
+  font-size: calc(.51 * var(--size));
+  text-shadow: var(--shadow);
+  -webkit-text-stroke: .075em #632d09;
+  paint-order: stroke fill;
+}
+.map .current { scale: 1.08; z-index: 1; }
+.map .current .marker { filter: var(--drop) drop-shadow(0 0 12px #fff396); }
+.map .stop:disabled {
+  scale: .78;
+  filter: saturate(.62) brightness(.86);
+}
+.map .seal {
+  position: absolute;
+  top: 70%;
+  padding: .28em;
+  background: #54280e;
+  color: #ffe4a8;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #fdaf38, 0 3px 3px #522b18;
+  font-size: .48em;
+}
+.map .skipped .seal { background: #175678; color: #fff; }
+.scout {
+  width: 75%;
+  position: absolute;
+  left: -30%;
+  bottom: 70%;
+  filter: drop-shadow(0 .04em .03em #35160987);
+  animation: perch 3s ease-in-out infinite;
+  transform-origin: 50% 95%;
+}
+.scout.right { left: auto; right: -30%; scale: -1 1; }
+@keyframes perch { 50% { transform: translateY(-5%) rotate(-6deg); } }
+.home-nest {
+  position: absolute;
+  top: 5.3%;
+  left: 50%;
+  translate: -50% -84%;
+  width: 10%;
+  filter: var(--drop) drop-shadow(0 0 18px #ffeb76);
+}
+.home-nest img, .find-ruby img { width: 100%; }
+.home-nest img { animation: perch 3.2s ease-in-out infinite; }
+.marker .stars { position: absolute; top: 76%; font-size: .64em; }
+.marker .stars span:nth-child(2) { translate: 0 12%; }
+.map .hud { padding-bottom: 4vh; background: linear-gradient(#0c1914aa, transparent); }
+.map .hud h1 { font-size: min(5vw, 7.2vh, 68px); pointer-events: none; }
+.map .tally { pointer-events: none; }
+.map .book, .map .find-ruby { position: absolute; bottom: var(--bottom); }
+.map .book { left: var(--left); }
+.map .find-ruby { right: var(--right); animation: pop .4s; }
+.map .find-ruby img { width: 80%; }
+@media (max-aspect-ratio: 1/1), (max-width: 720px) {
+  .map {
+    --oak-width: clamp(520px, 150vw, 1060px);
+    --oak-height: max(2450px, calc(var(--oak-width) * 3));
+    --size: clamp(66px, min(18vw, var(--oak-height) * .032), 90px);
+  }
+  .map .hud h1 { font-size: 6.2vw; left: 45%; }
+  .map .tally { font-size: clamp(16px, 4.6vw, 32px); }
+  .climb-path .groove { stroke-width: 21; }
+  .climb-path .unreached { stroke-width: 10; stroke-dasharray: 1 21; }
+  .climb-path .climbed { stroke-width: 12; }
+  .oak-leaves { display: none; }
+}
+@media (max-width: 600px) {
+  /* Follow the bend in the trunk to reveal the owl at the left edge. */
+  .trail {
+    --pan: min((var(--climb) - .17) * 40vw, (.73 - var(--climb)) * 40vw);
+    translate: calc(-50% + clamp(0px, var(--pan), 10vw));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .oak-leaves { display: none; }
+}

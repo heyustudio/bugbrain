@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { assetUrl } from '../assets';
-import { BrainGraph, countPlaceableNodes } from '../engine/types';
+import { BrainGraph } from '../engine/types';
 import { CanopyLevelSpec } from '../game/types';
-import { result, stars } from '../game/progress';
-import { Icon, Round, Stars } from './Controls';
+import { CHAPTER_STARS, LevelRecord, result, stars } from '../game/progress';
+import { Icon, Round, Stars, StarTally } from './Controls';
 import { Dialog } from './Dialog';
 import { Lessons, Sound } from './Menu';
 
@@ -12,11 +12,12 @@ interface PauseProps {
   onResume: () => void;
   onMap: () => void;
   onRestart: () => void;
+  onSkip?: () => void;
   onSound: () => void;
   muted: boolean;
 }
 
-export function Pause({ level, onResume, onMap, onRestart, onSound, muted }: PauseProps) {
+export function Pause({ level, onResume, onMap, onRestart, onSkip, onSound, muted }: PauseProps) {
   const [help, setHelp] = useState(false);
   if (help) return <Lessons onClose={() => setHelp(false)}/>;
   return (
@@ -33,6 +34,7 @@ export function Pause({ level, onResume, onMap, onRestart, onSound, muted }: Pau
       </div>
       <div className="pause-footer">
         <button className="text-action" onClick={onRestart}><Icon name="restart"/> Restore puzzle</button>
+        {onSkip && <button className="text-action" onClick={onSkip}><Icon name="skip"/> Skip level</button>}
         <button className="text-action" onClick={() => setHelp(true)}><Icon name="help"/> How to play</button>
       </div>
     </Dialog>
@@ -46,25 +48,36 @@ interface VictoryProps {
   onReplay: () => void;
   onMap: () => void;
   onNext?: () => void;
-  chapterCleared: boolean;
+  best?: LevelRecord;
+  total: number;
+  gained: number;
 }
 
-export function Victory({ level, ticks, brain, onReplay, onMap, onNext, chapterCleared }: VictoryProps) {
+export function Victory({ level, ticks, brain, onReplay, onMap, onNext, best, total, gained }: VictoryProps) {
   const earned = result(level, brain, ticks);
   const count = stars(earned);
+  const { maxBlocks, maxTicks } = level.par;
+  const blockGoal = maxBlocks === 1 ? '1 block' : maxBlocks + ' blocks';
+  const personalBest = stars(best);
+  const improved = gained > 0 && personalBest > gained;
+  const title = gained > 0 && total === CHAPTER_STARS ? 'All stars collected!'
+    : improved ? 'New best!' : count === 3 ? 'Perfect!' : 'Well done!';
   return (
-    <Dialog title={chapterCleared && !onNext ? 'Canopy clear!' : count === 3 ? 'Perfect!' : 'Well done!'}
-      onClose={onReplay} className="victory">
+    <Dialog title={title} onClose={onReplay} className="victory">
       <img className="winner" alt="" src={assetUrl('assets/forest/cheer.webp')}/>
-      <Stars count={count}/>
-      {count < 3 && <div className="goals">
-        {!earned.parBlocksEarned && <span title="Blocks used">
-          <Icon name="neuron"/>{countPlaceableNodes(brain)} / {level.par.maxBlocks}
-        </span>}
-        {!earned.parTicksEarned && <span title="Moves taken">
-          <Icon name="clock"/>{ticks} / {level.par.maxTicks}
-        </span>}
-      </div>}
+      <StarTally total={total}/>
+      <Stars count={improved ? personalBest : count}/>
+      <p>Level {level.index} · {level.title}</p>
+      <div className="goals">
+        <span className={earned.parBlocksEarned ? 'met' : ''}>
+          <Icon name="neuron"/>{earned.bestBlocks === 0 ? 'No blocks' : earned.bestBlocks === 1 ? '1 block' : earned.bestBlocks + ' blocks'}
+        </span>
+        <span className={earned.parTicksEarned ? 'met' : ''}>
+          <Icon name="clock"/>{ticks} moves
+        </span>
+      </div>
+      {personalBest > count ? <small>{improved ? 'All three stars across your runs!' : `Best so far · ${personalBest} stars`}</small>
+        : personalBest < 3 && <small>Try {best?.parBlocksEarned ? maxTicks + ' moves' : blockGoal} for another star!</small>}
       <div className="actions">
         <Round icon="restart" label="Replay" onClick={onReplay}/>
         {onNext && <Round icon="levels" label="Levels" onClick={onMap}/>}

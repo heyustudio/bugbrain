@@ -40,8 +40,9 @@ function Direction({ side, turn }: { side: number; turn: boolean }) {
 }
 
 export function Symbol({ kind }: { kind: string }) {
-  if (kind === 'berrySign' || kind === 'skyShadow' || kind === 'bias') {
+  if (kind === 'berrySign' || kind === 'dewSign' || kind === 'skyShadow' || kind === 'bias') {
     const src = kind === 'skyShadow' ? assetUrl('assets/forest/hawk.webp')
+      : kind === 'dewSign' ? assetUrl('assets/forest/dew.webp')
       : kind === 'berrySign' ? assetUrl('assets/forest/berry.webp')
       : assetUrl('assets/forest/bolt.webp');
     return <img className={`symbol ${kind}`} src={src} alt=""/>;
