@@ -1,8 +1,9 @@
-# Neural Networks Game
+# Bug Brain — Isometric Web Remake
 
-A modern, mobile-friendly web logic puzzle game inspired by **Bug Brain** (Tom Morton, 2000) and **Human Resource Machine** (Tomorrow Corporation).
+A modern, mobile-web-friendly **2D isometric logic puzzle game** reimagining Tom Morton’s classic **Bug Brain** (2000)—spanning the **Ladybug**, **Inchworm**, and **Ant** chapters.
 
-- **Logic puzzle first, education second.**
-- **One consistent stage** from Level 1 to Level 30 (**The Terrarium Branch Strip**): start by wiring simple reflexes for a single bug, progress through memory loops, decay oscillators, and fast topology-based learning, and culminate in a parallel colony of shared-brain bugs using **Self-Attention**, **Causal Masking**, **Induction Heads**, and **Autoregressive Generation** (mini-LLM / "BugGPT").
+- **Pure, tactile cybernetic puzzle design:** Simple stepped weights (`-2, -1, +1, +2`), threshold neurons, synapse decay, and feedback loops—no bloat, no steep textbook math walls.
+- **Sunlit 2D isometric miniature dioramas:** Built with Kenney’s CC0 isometric terrain tiles, remastered isometric props, and procedural articulated 2.5D critters whose bodies and legs respond directly to your neural circuits.
+- **Earned abstraction chips:** Once you hand-wire a core mechanism (like a memory latch, decay oscillator, worm inch-cycle, or ant tripod gait), it unlocks as a compact reusable chip—keeping later complex puzzles joyful and readable even on mobile phones.
 
-See the GitHub Epic issue for the complete game design plan and 30-level progression.
+> **Archive Note:** The earlier v1 HRM/Transformer vertical-slice prototype is preserved on branch `archive/v1-transformer-prototype` (tag `v1-transformer-prototype`). See GitHub Epic Issue #2 for the active v2 design plan and milestones.
