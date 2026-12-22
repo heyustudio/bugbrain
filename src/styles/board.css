@@ -40,11 +40,18 @@
 .edit-actions { flex-direction: column; grid-area: 1 / 1 / -1; }
 .run-actions { grid-area: 3 / 3; }
 .go { --control: var(--run); grid-area: 2 / 3; }
+.expand-btn {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 4;
+  --control: clamp(32px, 5.4vmin, 48px);
+  translate: 4% -30%;
+}
 .inviting { animation: invite 1.35s ease-in-out infinite; }
 @keyframes invite {
   55% { filter: var(--drop) drop-shadow(0 0 16px #ffff7c) brightness(1.15); }
 }
-.run-actions:has(button:nth-child(3)) { --control: calc(var(--key) * .73); }
 @media (max-aspect-ratio: 11/10) {
   .game .deck {
     --key: clamp(40px, 11.5vw, 65px);
@@ -236,9 +243,6 @@
 .link.strong { --cable: clamp(7px, 1.4cqw, 14px); }
 .link.chosen { filter: drop-shadow(0 0 6px #ffffad); }
 
-.speed { display: flex; align-items: center; justify-content: center; }
-.speed .icon { width: .59em; margin: 0 -.04em; }
-.speed .icon:only-child { width: .8em; }
 .supply {
   display: grid;
   position: relative;
