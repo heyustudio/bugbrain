@@ -1,0 +1,62 @@
+import { useEffect, useState } from 'react';
+import { sfx } from './audio/sfx';
+import { Home, LevelMap } from './components/Menu';
+import { Puzzle } from './components/Puzzle';
+import { CHAPTER_1_LEVELS } from './game/levels';
+import { Campaign, loadCampaign, result, saveChanges } from './game/progress';
+
+type Page = 'home' | 'map' | number;
+
+export function App() {
+  const [page, setPage] = useState<Page>('home');
+  const [campaign, setCampaign] = useState(loadCampaign);
+  const { progress, brains, chips, muted } = campaign;
+
+  const update = (changes: Partial<Campaign>) => {
+    saveChanges(changes);
+    setCampaign(prev => ({ ...prev, ...changes }));
+  };
+
+  function navigate(next: Page) {
+    sfx.click();
+    setPage(next);
+  }
+
+  function toggleSound() {
+    sfx.muted = !muted;
+    update({ muted: !muted });
+    sfx.click();
+  }
+
+  useEffect(() => { sfx.muted = muted; }, [muted]);
+
+  useEffect(() => {
+    function goBack(e: KeyboardEvent) {
+      if (page === 'map' && e.key === 'Escape') navigate('home');
+    }
+    window.addEventListener('keydown', goBack);
+    return () => window.removeEventListener('keydown', goBack);
+  }, [page]);
+
+  if (page === 'home') return <Home muted={muted} onSound={toggleSound} onPlay={() => navigate('map')}/>;
+  if (page === 'map') return <LevelMap progress={progress} onHome={() => navigate('home')} onChoose={navigate}/>;
+
+  const level = CHAPTER_1_LEVELS[page];
+  return (
+    <Puzzle key={level.id} level={level} saved={brains[level.id]} muted={muted} onSound={toggleSound}
+      canLatch={chips.includes('latch')}
+      chapterCleared={CHAPTER_1_LEVELS.every(item => progress[item.id]?.solved)}
+      onEdit={brain => update({ brains: { ...brains, [level.id]: brain } })}
+      onWin={(brain, ticks) => {
+        const best = result(level, brain, ticks, progress[level.id]);
+        const earned = level.unlocksChip;
+        update({
+          progress: { ...progress, [level.id]: best },
+          chips: earned && !chips.includes(earned) ? [...chips, earned] : chips,
+        });
+      }}
+      onMap={() => navigate('map')}
+      onNext={page < CHAPTER_1_LEVELS.length - 1 ? () => navigate(page + 1) : undefined}
+    />
+  );
+}

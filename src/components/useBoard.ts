@@ -1,0 +1,208 @@
+import { KeyboardEvent, PointerEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { sfx } from '../audio/sfx';
+import { BrainGraph, BrainNode, PaletteBlockKind } from '../engine/types';
+import { addBlock, discard, Part, wire } from '../game/circuits';
+import { boardLayout, nearest, Point, settleBlock, Socket } from './boardLayout';
+
+type Source = Part | { kind: 'socket'; port: Socket } | { kind: 'tray'; tool: PaletteBlockKind };
+interface Gesture {
+  pointer: number;
+  source: Source;
+  start: Point;
+  dragged?: boolean;
+  addition?: BrainNode;
+  result?: BrainGraph;
+}
+
+const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(n, max));
+
+function connected(graph: BrainGraph, first: Socket, second: Socket) {
+  const [a, b] = first.direction === 'out' ? [first, second] : [second, first];
+  const existing = graph.wires.find(w => w.fromNode === a.node.id && w.fromPort === a.name
+    && w.toNode === b.node.id && w.toPort === b.name);
+  const link = wire(a.node.id, b.node.id, 1, b.name);
+  return existing ? { existing, next: graph } : { next: { ...graph, wires: [...graph.wires, link] } };
+}
+
+export function useBoard(brain: BrainGraph, onEdit: (graph: BrainGraph) => void,
+  onPreview: (graph?: BrainGraph) => void, tick: number) {
+  const board = useRef<HTMLDivElement>(null);
+  const gesture = useRef<Gesture | null>(null);
+  const [size, setSize] = useState({ width: 720, height: 350 });
+  const [pending, setPending] = useState<string>();
+  const [cursor, setCursor] = useState<Point>();
+  const [selected, select] = useState<Part>();
+  const [preview, setPreview] = useState<BrainGraph>();
+  const graph = preview ?? brain;
+  const layout = boardLayout(graph, size);
+  const source = pending ? layout.sockets.get(pending) : undefined;
+  const target = source && cursor ? nearest(layout.pieces, source, cursor) : undefined;
+
+  useLayoutEffect(() => {
+    const el = board.current!;
+    const resize = () => setSize({ width: el.clientWidth, height: el.clientHeight });
+    const observer = new ResizeObserver(resize);
+    observer.observe(el);
+    resize();
+    return () => observer.disconnect();
+  }, []);
+
+  function clear() {
+    gesture.current = null;
+    select(undefined);
+    setPending(undefined);
+    setPreview(undefined);
+    setCursor(undefined);
+  }
+
+  useEffect(() => {
+    // Keep the slider available between edits to the same part.
+    if (selected && !tick && (selected.kind === 'node' ? brain.nodes : brain.wires).some(p => p.id === selected.id)) {
+      setPreview(undefined);
+    } else clear();
+  }, [brain, tick]);
+
+  useEffect(() => {
+    if (selected && preview) onPreview(preview);
+    else if (source && target) onPreview(connected(brain, source, target).next);
+    else onPreview(undefined);
+  }, [brain, selected, preview, source?.id, target?.id, onPreview]);
+
+  useEffect(() => {
+    function cancel(e: globalThis.KeyboardEvent) {
+      if (e.key === 'Escape' && (pending || selected || gesture.current) && !document.querySelector('dialog[open]')) {
+        e.preventDefault();
+        clear();
+      }
+    }
+    function outside(e: globalThis.PointerEvent) {
+      if (!board.current?.contains(e.target as Node)) clear();
+    }
+    document.addEventListener('keydown', cancel);
+    document.addEventListener('pointerdown', outside, true);
+    return () => {
+      document.removeEventListener('keydown', cancel);
+      document.removeEventListener('pointerdown', outside, true);
+    };
+  }, [pending, selected]);
+
+  function commit(next: BrainGraph, sound?: 'place' | 'remove' | 'connect') {
+    clear();
+    if (sound) sfx[sound]();
+    onEdit(next);
+  }
+
+  function connect(first: Socket, second: Socket) {
+    const { existing, next } = connected(brain, first, second);
+    if (existing) {
+      clear();
+      select({ kind: 'wire', id: existing.id });
+    } else commit(next, 'connect');
+  }
+
+  function tap(item: Source) {
+    if (item.kind === 'tray') {
+      const next = addBlock(brain, item.tool);
+      return place(next, next.nodes.at(-1)!.id);
+    }
+    if (item.kind === 'socket') {
+      if (source && item.port.direction !== source.direction) return connect(source, item.port);
+      clear();
+      setPending(pending === item.port.id ? undefined : item.port.id);
+      sfx.place();
+      return;
+    }
+    if (item.kind === 'node' && source) {
+      const port = layout.pieces.find(p => p.node.id === item.id)?.sockets
+        .find(p => p.direction !== source.direction);
+      if (port) return connect(source, port);
+    }
+    clear();
+    if (selected?.id !== item.id) select(item);
+    sfx.click();
+  }
+
+  function place(next: BrainGraph, id: string) {
+    const settled = settleBlock(next, id, size);
+    if (settled) return commit(settled, 'place');
+    sfx.bonk();
+    clear();
+  }
+
+  function local(e: PointerEvent): Point {
+    const rect = board.current!.getBoundingClientRect();
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  }
+
+  function begin(e: PointerEvent, item: Source) {
+    if (!e.isPrimary || e.button !== 0) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    gesture.current = { pointer: e.pointerId, source: item, start: local(e) };
+  }
+
+  // The grip determines the gesture. A node body can only move, an edge
+  // socket can only wire, and a wire has no drag action.
+  function move(e: PointerEvent) {
+    const g = gesture.current;
+    if (!g || e.pointerId !== g.pointer) return;
+    const p = local(e);
+    const dx = p.x - g.start.x, dy = p.y - g.start.y;
+    if (!g.dragged && Math.hypot(dx, dy) < 7) return;
+    g.dragged = true;
+    const item = g.source;
+    if (item.kind === 'wire') return;
+    select(undefined);
+    if (item.kind === 'socket') {
+      setPending(item.port.id);
+      setCursor(p);
+      return;
+    }
+
+    setPending(undefined);
+    const placing = item.kind === 'tray';
+    const node = placing ? (g.addition ??= addBlock(brain, item.tool).nodes.at(-1)!)
+      : brain.nodes.find(n => n.id === item.id)!;
+    const placed = {
+      ...node,
+      x: clamp(Math.round(placing ? p.x * 720 / size.width : node.x + dx * 720 / size.width), 215, 505),
+      y: clamp(Math.round(placing ? p.y * 350 / size.height : node.y + dy * 350 / size.height), 34, 316),
+    };
+    const outside = p.x < -18 || p.x > size.width + 18 || p.y < -18 || p.y > size.height + 18;
+    g.result = outside ? undefined : { ...brain, nodes: placing ? [...brain.nodes, placed] :
+      brain.nodes.map(n => n.id === node.id ? placed : n) };
+    setPreview(g.result);
+  }
+
+  function end(e: PointerEvent) {
+    const g = gesture.current;
+    if (!g || e.pointerId !== g.pointer) return;
+    move(e);
+    gesture.current = null;
+    if (!g.dragged) return tap(g.source);
+    if (g.source.kind === 'socket') {
+      const receiver = nearest(layout.pieces, g.source.port, local(e));
+      if (receiver) return connect(g.source.port, receiver);
+    } else if (g.result) {
+      return place(g.result, g.source.kind === 'tray' ? g.addition!.id : g.source.id);
+    }
+    clear();
+  }
+
+  function handlers(item: Source) {
+    return {
+      onPointerDown: (e: PointerEvent) => begin(e, item),
+      onKeyDown: (e: KeyboardEvent) => {
+        if ((item.kind === 'node' || item.kind === 'wire') && ['Delete', 'Backspace'].includes(e.key)) {
+          e.preventDefault();
+          commit(discard(brain, item), 'remove');
+        }
+      },
+      onClick: (e: { detail: number }) => { if (!e.detail) tap(item); },
+    };
+  }
+
+  return {
+    graph, layout, board, source, cursor, target, moving: !!preview && !selected, selected, handlers, commit, clear, setPreview,
+    events: { onPointerMove: move, onPointerUp: end, onPointerCancel: clear },
+  };
+}

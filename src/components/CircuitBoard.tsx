@@ -1,0 +1,194 @@
+import { CSSProperties, ReactNode } from 'react';
+import { portKey } from '../engine/brain';
+import { BrainGraph, PaletteBlockKind } from '../engine/types';
+import { nextHint } from '../game/hints';
+import { CanopyLevelSpec, CanopyWorldState } from '../game/types';
+import { BoardTools, pieceName } from './BoardTools';
+import { Piece, Socket, wireCurve } from './boardLayout';
+import { Icon, Round } from './Controls';
+import { Neuron, Symbol } from './Symbols';
+import { Guide, HintBubble } from './Guide';
+import { SparkMarks, Sparks } from './Sparks';
+import { useBoard } from './useBoard';
+import '../styles/board.css';
+
+interface BoardProps {
+  brain: BrainGraph;
+  level: CanopyLevelSpec;
+  canLatch: boolean;
+  world: CanopyWorldState;
+  signals: CanopyWorldState;
+  onEdit: (brain: BrainGraph) => void;
+  onPreview: (brain?: BrainGraph) => void;
+  onPause: () => void;
+  playing: boolean;
+  hint: boolean;
+  dismissHint: () => void;
+  solved: boolean;
+  onToggle: () => void;
+  onReset: () => void;
+  undo?: () => void;
+  redo?: () => void;
+  step: () => void;
+  speed: number;
+  onSpeed: () => void;
+}
+
+type Board = ReturnType<typeof useBoard>;
+
+function Wires({ editor, level, world }: { editor: Board; level: CanopyLevelSpec; world: CanopyWorldState }) {
+  const { source, cursor, target, selected, graph, layout, handlers } = editor;
+  const { sockets, stud } = layout;
+  const badges: ReactNode[] = [];
+  const paths = graph.wires.map(link => {
+    const a = sockets.get(portKey(link.fromNode, link.fromPort));
+    const b = sockets.get(portKey(link.toNode, link.toPort));
+    if (!a || !b) return null;
+    const loop = link.fromNode === link.toNode;
+    const curve = layout.curves.get(link.id)!;
+    const lit = world.trace?.wireTraces[link.id]?.active;
+    const picked = selected?.id === link.id;
+    const badge = link.weight !== 1 || (level.index === 3 && !loop);
+    const controls = handlers({ kind: 'wire', id: link.id });
+    const classes = `link ${link.weight < 0 ? 'negative' : ''} ${Math.abs(link.weight) === 2 ? 'strong' : ''}
+      ${lit ? 'live' : ''} ${picked ? 'chosen' : ''}`;
+
+    if (badge) {
+      const r = Math.max(11, Math.min(21, stud * .87));
+      badges.push(
+        <g key={link.id} className={classes} {...controls} aria-hidden="true" data-badge={link.id}
+          transform={`translate(${curve.x} ${curve.y}) scale(${r / 19})`}>
+          <rect x="-26" y="-17" width="52" height="34" rx="17"/>
+          <SparkMarks value={link.weight} signed/>
+        </g>,
+      );
+    }
+    return (
+      <g key={link.id} data-testid={`wire-${link.id}`} role="button" tabIndex={0}
+        aria-label={`${pieceName(a.node)} to ${pieceName(b.node)}, weight ${link.weight}`}
+        className={classes} {...controls} onKeyDown={e => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            controls.onClick({ detail: 0 });
+          } else controls.onKeyDown(e);
+        }}>
+        <path d={curve.path} className="hit"/>
+        <path d={curve.path} className="outline"/>
+        <path d={curve.path} className="cord"/>
+        <path d={curve.path} className="glint"/>
+        {lit && <path d={curve.path} className="pulse"/>}
+      </g>
+    );
+  });
+  return (
+    <svg className="wiring" width="100%" height="100%" data-testid="circuit-board-svg">
+      {paths}
+      {badges}
+      {source && cursor && <path className="draw" d={(source.direction === 'out'
+        ? wireCurve(source, target ?? cursor, source.node === target?.node, target && layout.height)
+        : wireCurve(target ?? cursor, source, source.node === target?.node, target && layout.height)).path}/>}
+    </svg>
+  );
+}
+
+function Tile({ piece, editor, world, simple }: {
+  piece: Piece; editor: Board; world: CanopyWorldState; simple: boolean;
+}) {
+  const { source, target, selected, handlers } = editor;
+  const { node, x, y, width, height } = piece;
+  const value = world.trace?.nodeValues[node.id] ?? (node.key ? world.sensors[node.key] : node.biasValue);
+  const lit = !!value && !!world.trace;
+  const chosen = selected?.id === node.id;
+  const style = { left: x, top: y, width, height, '--unit': height + 'px' } as CSSProperties;
+  const label = pieceName(node);
+  const studProps = (p: Socket) => ({
+    className: `stud ${p.direction} ${source?.id === p.id ? 'picked' : ''} ${target?.id === p.id ? 'snap' : ''}
+      ${source && p.direction !== source.direction ? 'ready' : ''}`,
+    'data-testid': `port-${node.id}-${p.direction}-${p.name}`,
+  });
+  if (node.fixed) {
+    const port = piece.sockets[0];
+    return (
+      <button style={style} data-testid={`node-${node.id}`}
+        className={`tile ${node.kind} ${lit ? 'lit' : ''}`} {...handlers({ kind: 'socket', port })}
+        aria-label={label + (node.kind === 'input' ? ' sensor' : ' action')} aria-pressed={source?.id === port.id}>
+        <Symbol kind={node.key!}/>
+        <span {...studProps(port)}>{!simple && node.kind === 'input' && !!value && <Sparks value={value}/>}</span>
+      </button>
+    );
+  }
+  return (
+    <div style={style} className={`block ${node.kind} ${lit ? 'lit' : ''} ${chosen ? 'chosen' : ''}`}>
+      <button className="core" aria-label={label} {...handlers({ kind: 'node', id: node.id })} data-testid={`node-${node.id}`}>
+        {node.kind === 'neuron' ? <Sparks value={node.threshold ?? 2}/> : node.kind === 'bias'
+          ? <Sparks value={node.biasValue ?? 1} signed/>
+          : <><i className="set-mark"/><Icon name="loop"/><i className="reset-mark"/></>}
+      </button>
+      {piece.sockets.map(port => (
+        <button key={port.id} {...studProps(port)} {...handlers({ kind: 'socket', port })}
+          style={{ top: height / 2 + port.y - y }} aria-pressed={source?.id === port.id}
+          aria-label={`${label} ${port.name}`}/>
+      ))}
+    </div>
+  );
+}
+
+export function CircuitBoard({ brain, level, world, signals, canLatch, onEdit, onPreview, onPause, onToggle, playing, onReset,
+  undo, redo, speed, step, onSpeed, hint, dismissHint, solved }: BoardProps) {
+  const editor = useBoard(brain, onEdit, onPreview, world.tick);
+  const { layout, board, selected, clear, handlers } = editor;
+  const cue = solved ? { action: 'run' as const } : nextHint(level, brain);
+  const tutorial = level.index === 1 || (level.index <= 3 && cue.action === 'adjust');
+  const showHand = !editor.source && !selected && !editor.moving && (hint || (!world.tick && tutorial));
+  const failed = world.status === 'failed';
+  const running = world.status === 'running';
+  const palette: PaletteBlockKind[] = [...level.palette];
+  if (canLatch && level.index >= 5) palette.push('latch');
+  const go = failed ? 'Reset' : playing ? 'Pause' : running ? 'Resume' : 'Play';
+
+  return (
+    <div className="board-controls" {...editor.events}>
+      <div className="frame" onPointerDownCapture={onPause} onKeyDownCapture={onPause} data-testid="circuit-board-wrap">
+        <div ref={board} className={`surface ${layout.large ? 'roomy' : ''}`}
+          style={{ '--stud': layout.stud + 'px' } as CSSProperties}
+          onPointerDown={e => { if (e.target === board.current) clear(); }}>
+          <Wires editor={editor} level={level} world={signals}/>
+          {layout.pieces.map(piece =>
+            <Tile key={piece.node.id} piece={piece} editor={editor} world={signals} simple={level.index === 1}/>
+          )}
+          {showHand && <Guide hint={cue} layout={layout}/>}
+          {selected &&
+            <BoardTools key={selected.id} brain={brain} part={selected} level={level} onEdit={onEdit}
+              target={(hint || tutorial) && cue.action === 'adjust' && cue.part.id === selected.id ? cue.value : undefined}
+              commit={editor.commit} preview={editor.setPreview}/>}
+        </div>
+      </div>
+      {hint && !selected && <HintBubble hint={cue} level={level} dismiss={dismissHint}/>}
+      <div className="edit-actions" onPointerDownCapture={onPause}>
+        {palette.map(tool => (
+          <button key={tool} className={`supply ${tool} ${hint && cue.action === 'add' && cue.tool === tool ? 'inviting' : ''}`} {...handlers({ kind: 'tray', tool })}
+            aria-label={`Add ${tool === 'bias' ? 'Always' : tool}`} data-testid={`add-tool-${tool}`}>
+            {tool === 'latch' ? <Icon name="loop"/> : tool === 'neuron' ? <Neuron/> :
+              <img src="/assets/forest/bolt.webp" alt=""/>}
+            <Icon name="add"/>
+          </button>
+        ))}
+      </div>
+      <Round className={`go ${(level.index === 1 || hint) && cue.action === 'run' && !world.tick ? 'inviting' : ''}`}
+        data-testid="play-pause-btn" label={go} tone={failed || playing ? 'gold' : 'green'}
+        icon={failed ? 'restart' : playing ? 'pause' : 'play'} onClick={() => { clear(); onToggle(); }}/>
+      <div className="run-actions">
+        {running ? <>
+          <Round icon="restart" label="Reset" data-testid="reset-btn" onClick={onReset}/>
+          {!playing && <Round icon="step" label="Step" data-testid="step-btn" onClick={step}/>}
+          <Round label={`Speed ${speed}×`} className="speed" onClick={onSpeed}>
+            {Array.from({ length: Math.log2(speed) + 1 }, (_, i) => <Icon key={i} name="play"/>)}
+          </Round>
+        </> : <>
+          {undo && <Round icon="undo" label="Undo" onClick={undo}/>}
+          {redo && <Round icon="redo" label="Redo" onClick={redo}/>}
+        </>}
+      </div>
+    </div>
+  );
+}
