@@ -110,7 +110,7 @@
   animation: pop .36s .38s both;
 }
 .outcome span { margin-left: .45em; color: #ffe752; }
-.actions, .goals, .text-action, .latch-lesson { display: flex; align-items: center; justify-content: center; gap: .7em; }
+.actions, .goals, .text-action { display: flex; align-items: center; justify-content: center; gap: .7em; }
 .actions { margin: 1em 0 0; }
 .actions .large { --control: clamp(66px, 12vmin, 102px); }
 .text-action { color: #ffdc74; margin: 1em auto 0; gap: .38em; padding: .25em; }
@@ -150,11 +150,6 @@
 .hint .icon { width: .71em; color: #fbd873; }
 .deck:has(.meter) .outcome { visibility: hidden; }
 .hud button[aria-pressed=true] { filter: drop-shadow(0 0 9px #ffff8e) brightness(1.14); }
-.latch-lesson { color: #ffe47c; margin: 0 auto .8em; gap: 0; }
-.latch-lesson .round { font-size: calc(var(--control) * .32); text-shadow: var(--shadow); font-family: Lilita, sans-serif; }
-.latch-lesson > svg { width: 50%; filter: grayscale(.83) brightness(.77); }
-.latch-lesson.lit > svg { filter: drop-shadow(0 0 6px #ffdb22); }
-.latch-lesson.lit > svg > path:first-child { stroke-dasharray: 14 4; animation: transmit .7s linear infinite; }
 @media (max-height: 565px) {
   .victory .dialog-content { margin-top: 24px; }
   .winner { display: none; }

@@ -4,13 +4,11 @@ import { BrainGraph, BrainNode } from '../engine/types';
 import { discard, Part, settings, tune, wire } from '../game/circuits';
 import { CanopyLevelSpec } from '../game/types';
 import { Round } from './Controls';
-import { LatchInfo } from './Modals';
 import { Sparks } from './Sparks';
 
 export function pieceName(node: BrainNode) {
   if (node.kind === 'neuron') return 'Neuron ' + (node.threshold ?? 2);
   if (node.kind === 'bias') return 'Constant ' + (node.biasValue ?? 1);
-  if (node.kind === 'latch') return 'Latch';
   return node.label ?? node.kind;
 }
 
@@ -25,7 +23,6 @@ interface Props {
 }
 
 export function BoardTools({ level, brain, part, commit, preview, onEdit, target }: Props) {
-  const [peek, setPeek] = useState(false);
   const [position, setPosition] = useState<number>();
   const sliding = useRef(false);
   const node = part.kind === 'node' && brain.nodes.find(n => n.id === part.id);
@@ -79,13 +76,10 @@ export function BoardTools({ level, brain, part, commit, preview, onEdit, target
             onPointerCancel={() => finish()}/>
         </div>
       )}
-      {node && node.kind === 'latch' && <Round label="How the latch works" data-testid="peek-chip-btn"
-        icon="help" onClick={() => setPeek(true)}/>}
       {canLoop && node && <Round icon="loop" tone="green" label="Loop back"
         onClick={() => commit({ ...brain, wires: [...brain.wires, wire(node.id, node.id)] }, 'connect')}/>}
       <Round label={part.kind === 'wire' ? 'Remove wire' : 'Remove block'} icon="bin"
         data-testid={`delete-${part.kind}-btn`} onClick={() => commit(discard(brain, part), 'remove')}/>
-      {peek && <LatchInfo onClose={() => setPeek(false)}/>}
     </div>
   );
 }

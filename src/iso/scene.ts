@@ -2,12 +2,12 @@ import {
   DirectionalLight, HemisphereLight, InstancedMesh, Material, Mesh, MeshStandardMaterial, PCFShadowMap,
   Scene, Sprite, Texture, TextureLoader, WebGLRenderer,
 } from 'three';
-import { compileTerrain, edgeKey } from '../game/terrain';
+import { compileTerrain } from '../game/terrain';
 import { CanopyLevelSpec, CanopyWorldState } from '../game/types';
 import { aphid, ladybug } from './critters';
 import { effects } from './effects';
 import { owl, shadowOnWood } from './hawk';
-import { biteTime, catchTime, movement, smooth } from './motion';
+import { biteTime, catchTime, movement } from './motion';
 import { swoopPose } from './swoop';
 import { footprint, frameTerrain, View } from './projection';
 import { tree } from './tree';
@@ -53,7 +53,7 @@ export function createScene(level: CanopyLevelSpec) {
   const loader = new TextureLoader();
   let dirty = true;
   const texture = (path: string) => loader.load(path, () => { dirty = true; });
-  const { twigs, signs, upper, bark, heightAt } = woodland(scene, terrain, level.berrySigns,
+  const { signs, upper, bark, heightAt } = woodland(scene, terrain, level.berrySigns,
     texture('/assets/forest/heartwood.webp'), texture('/assets/forest/bark.webp'));
   tree(surroundings, terrain, bark, footprint(terrain).yaw);
   const shadows = shadowOnWood(upper, level.hawks);
@@ -80,14 +80,6 @@ export function createScene(level: CanopyLevelSpec) {
     const pose = swoopPose(world, route, t, level.hawks, view.elevation);
     ruby(world, motion, pose, elapsed, tickMs, time, still, view.yaw, view.elevation);
     const bug = world.ladybug;
-    const edge = edgeKey({ gx: bug.prevGx, gy: bug.prevGy }, bug.prevDir);
-    for (const { key, hinge, rest } of twigs) {
-      const broken = key === edge && !!world.snappedTwig;
-      const release = broken ? smooth((motion.drop - .28) / .72) : 0;
-      hinge.rotation.z = broken ? -motion.breakAngle : 0;
-      hinge.position.y = rest - release * 5;
-      hinge.visible = release < 1;
-    }
     for (const [i, tick] of bugs.entries()) {
       const p = level.aphids[i];
       const eating = world.ateAphidThisTick && p.gx === bug.gx && p.gy === bug.gy;

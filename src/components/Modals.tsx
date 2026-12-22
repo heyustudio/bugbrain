@@ -4,7 +4,6 @@ import { CanopyLevelSpec } from '../game/types';
 import { result, stars } from '../game/progress';
 import { Icon, Round, Stars } from './Controls';
 import { Dialog } from './Dialog';
-import { SparkMarks } from './Sparks';
 import { Lessons, Sound } from './Menu';
 
 interface PauseProps {
@@ -39,25 +38,6 @@ export function Pause({ level, onResume, onMap, onRestart, onSound, muted }: Pau
   );
 }
 
-export function LatchInfo({ onClose }: { onClose: () => void }) {
-  const [lit, setLit] = useState(false);
-  return (
-    <Dialog title="Latch" onClose={onClose}>
-      <div className={`latch-lesson ${lit ? 'lit' : ''}`}>
-        <Round label="Set" tone="green" onClick={() => setLit(true)}>Set</Round>
-        <svg viewBox="0 0 154 88" width="154" aria-hidden="true">
-          <path d="M0 54H154M111 54C148 -9 6 -9 43 54" stroke="#ffdf55" strokeWidth="6" fill="none"/>
-          <path d="M28 36L42 52 49 32" fill="#ffdf55"/>
-          <circle cx="77" cy="54" r="29" fill="#973faf" stroke="#ffdf55" strokeWidth="4"/>
-          <g transform="translate(77 54)"><SparkMarks value={1}/></g>
-        </svg>
-        <Round label="Reset" onClick={() => setLit(false)}>Reset</Round>
-      </div>
-      <p>Set lights the loop. It stays on until Reset.</p>
-    </Dialog>
-  );
-}
-
 interface VictoryProps {
   level: CanopyLevelSpec;
   ticks: number;
@@ -69,10 +49,8 @@ interface VictoryProps {
 }
 
 export function Victory({ level, ticks, brain, onReplay, onMap, onNext, chapterCleared }: VictoryProps) {
-  const [peek, setPeek] = useState(false);
   const earned = result(level, brain, ticks);
   const count = stars(earned);
-  if (peek) return <LatchInfo onClose={() => setPeek(false)}/>;
   return (
     <Dialog title={chapterCleared && !onNext ? 'Canopy clear!' : count === 3 ? 'Perfect!' : 'Well done!'}
       onClose={onReplay} className="victory">
@@ -86,9 +64,6 @@ export function Victory({ level, ticks, brain, onReplay, onMap, onNext, chapterC
           <Icon name="clock"/>{ticks} / {level.par.maxTicks}
         </span>}
       </div>}
-      {level.unlocksChip && <button className="text-action" onClick={() => setPeek(true)}>
-        <Icon name="loop"/> Latch unlocked <Icon name="help"/>
-      </button>}
       <div className="actions">
         <Round icon="restart" label="Replay" onClick={onReplay}/>
         {onNext && <Round icon="levels" label="Levels" onClick={onMap}/>}

@@ -180,32 +180,6 @@ describe('Neural Engine — Core Primitives', () => {
 });
 
 describe('Neural Engine — Earned Abstraction Chips', () => {
-  it('evaluates Latch chip (Set, Hold, Reset dominance)', () => {
-    const brain: BrainGraph = {
-      nodes: [
-        { id: 's', kind: 'input', key: 'set', x: 80, y: 80, fixed: true },
-        { id: 'r', kind: 'input', key: 'rst', x: 80, y: 180, fixed: true },
-        { id: 'l1', kind: 'latch', x: 260, y: 130 },
-        { id: 'o', kind: 'output', key: 'mem', x: 440, y: 130, fixed: true },
-      ],
-      wires: [
-        { id: 'w1', fromNode: 's', fromPort: 'out', toNode: 'l1', toPort: 'set', weight: 1 },
-        { id: 'w2', fromNode: 'r', fromPort: 'out', toNode: 'l1', toPort: 'reset', weight: 1 },
-        { id: 'w3', fromNode: 'l1', fromPort: 'out', toNode: 'o', toPort: 'in', weight: 1 },
-      ],
-    };
-
-    const traces = runSequence(brain, [
-      { set: 0, rst: 0 },
-      { set: 1, rst: 0 },
-      { set: 0, rst: 0 },
-      { set: 1, rst: 1 }, // reset dominates
-      { set: 0, rst: 0 },
-    ]);
-
-    expect(traces.map((t) => t.outputs.mem)).toEqual([0, 1, 1, 0, 0]);
-  });
-
   it('evaluates Pacemaker chip with free-running & gated enable modes', () => {
     const brain: BrainGraph = {
       nodes: [

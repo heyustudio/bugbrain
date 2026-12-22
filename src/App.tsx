@@ -44,7 +44,6 @@ export function App() {
   const level = CHAPTER_1_LEVELS[page];
   return (
     <Puzzle key={level.id} level={level} saved={brains[level.id]} muted={muted} onSound={toggleSound}
-      canLatch={chips.includes('latch')}
       chapterCleared={CHAPTER_1_LEVELS.every(item => progress[item.id]?.solved)}
       onEdit={brain => update({ brains: { ...brains, [level.id]: brain } })}
       onWin={(brain, ticks) => {

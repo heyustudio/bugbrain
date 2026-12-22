@@ -2,7 +2,7 @@ import {
   BufferGeometry, CanvasTexture, CatmullRomCurve3, Color, CylinderGeometry, DoubleSide,
   Float32BufferAttribute, InstancedMesh, MeshStandardMaterial, Object3D, TubeGeometry, Vector3,
 } from 'three';
-import { advance, Terrain, twigReach } from '../game/terrain';
+import { advance, Terrain } from '../game/terrain';
 import { GridPoint } from '../game/types';
 import { worldPoint } from './projection';
 import { part } from './shapes';
@@ -89,11 +89,8 @@ export function tree(parent: Object3D, terrain: Terrain, bark: MeshStandardMater
   const across = (p: GridPoint) => worldPoint(p).dot(right);
   const cells = [...terrain.cells.values()].sort((a, b) => across(a) - across(b));
   const anchor = cells[0];
-  const margin = Math.max(0, ...[...terrain.ends.values()].map(end => end.kind === 'twig' ?
-    across(anchor) - across(advance(end, end.dir, twigReach(end.length))) : 0));
-  // The trunk always sits behind and just left of the playable silhouette,
-  // even when the leftmost cell or the reach of a twig changes in the editor.
-  const origin = worldPoint(anchor).addScaledVector(right, -1.57 - margin)
+  // The trunk always sits behind and just left of the playable silhouette.
+  const origin = worldPoint(anchor).addScaledVector(right, -1.57)
     .addScaledVector(near, -1.75);
   function local(x: number, y: number, z: number) {
     return origin.clone().addScaledVector(right, x).addScaledVector(up, y).addScaledVector(near, z);
@@ -137,8 +134,6 @@ export function tree(parent: Object3D, terrain: Terrain, bark: MeshStandardMater
   for (const cell of cells) {
     const pt = worldPoint(cell, -.56);
     if (spots.some(other => pt.distanceTo(other) < 2.12)) continue;
-    if ([...terrain.ends.values()].some(end => end.kind === 'twig' &&
-      worldPoint(end).distanceTo(pt) < 1.1)) continue;
     if (terrain.occupied(advance(cell, 0)) && terrain.occupied(advance(cell, 1))) continue;
     spots.push(pt);
     leaves(pt.addScaledVector(near, .315), .51 + .08 * Math.cos(cell.gx * 3), -.46);

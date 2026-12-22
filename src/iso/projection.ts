@@ -1,5 +1,5 @@
 import { OrthographicCamera, Vector3 } from 'three';
-import { advance, Terrain, twigReach } from '../game/terrain';
+import { Terrain } from '../game/terrain';
 import type { GridPoint } from '../game/types';
 
 export interface Point { x: number; y: number }
@@ -12,9 +12,6 @@ export function worldPoint(p: GridPoint, elevation = 0) {
 
 export function footprint(terrain: Terrain) {
   const sites: GridPoint[] = [...terrain.cells.values()];
-  for (const end of terrain.ends.values()) {
-    if (end.kind === 'twig') sites.push(advance(end, end.dir, twigReach(end.length)));
-  }
   const alongX = sites.every(p => p.gy === sites[0].gy);
   const alongZ = sites.every(p => p.gx === sites[0].gx);
   const yaw = alongX ? .52 : alongZ ? 1.05 : Math.PI / 4;

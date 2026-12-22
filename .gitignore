@@ -1,6 +1,9 @@
 # Local reference materials (original Bug Brain binaries, videos, archives)
 /references/
 
+# Project-local OpenCode / Blender MCP configuration
+opencode.json
+
 # Dependencies
 node_modules/
 

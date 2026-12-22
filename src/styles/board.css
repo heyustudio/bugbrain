@@ -140,18 +140,6 @@
 .core:active { cursor: grabbing; }
 .bias { --light: #ff85bb; --face: #ea346b; --dark: #ad1238; }
 
-.latch .core {
-  border-radius: .7em;
-  padding-block: .15em;
-  --light: #b78aff;
-  --face: #7556f5;
-  --dark: #3d249c;
-}
-.latch .core .icon { width: 66%; height: 72%; margin-left: 13%; }
-.set-mark, .reset-mark { position: absolute; height: 5%; width: 15%; background: #fff9dc; left: 12%; }
-.set-mark { top: 21%; }
-.set-mark::before { content: ''; position: absolute; inset: 0; background: inherit; rotate: 90deg; }
-.reset-mark { bottom: 21%; }
 .surface .stud {
   position: absolute;
   top: 50%;
@@ -266,7 +254,6 @@
 .supply:active { scale: 1.1; cursor: grabbing; }
 .supply .cell { width: 100%; filter: drop-shadow(0 .055em .025em #7518a9); }
 .supply img { width: 74%; height: 82%; object-fit: contain; }
-.supply.latch .icon:first-child { width: 88%; height: 88%; color: #f5ceff; }
 .supply .icon:last-child {
   position: absolute;
   right: -6%;

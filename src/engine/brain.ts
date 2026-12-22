@@ -16,8 +16,6 @@ export interface BrainRuntimeState {
   prevPortOutputs: Record<string, number>;
   /** Per-wire decay state keyed by wire.id */
   wireDecay: Record<string, WireDecayState>;
-  /** Per-latch stored bit (0 | 1) keyed by node.id */
-  latchState: Record<string, 0 | 1>;
   /** Per-pacemaker / motor phase state keyed by node.id */
   oscillatorState: Record<string, PacemakerState>;
 }
@@ -54,13 +52,10 @@ export function portKey(nodeId: string, portName: string): string {
 export function createBrainState(brain: BrainGraph): BrainRuntimeState {
   const prevPortOutputs: Record<string, number> = {};
   const wireDecay: Record<string, WireDecayState> = {};
-  const latchState: Record<string, 0 | 1> = {};
   const oscillatorState: Record<string, PacemakerState> = {};
 
   for (const n of brain.nodes) {
-    if (n.kind === 'latch') {
-      latchState[n.id] = 0;
-    } else if (n.kind === 'pacemaker' || n.kind === 'inch_motor' || n.kind === 'ant_walk') {
+    if (n.kind === 'pacemaker' || n.kind === 'inch_motor' || n.kind === 'ant_walk') {
       oscillatorState[n.id] = { phase: 0, ticksInPhase: 0 };
     }
   }
@@ -73,7 +68,6 @@ export function createBrainState(brain: BrainGraph): BrainRuntimeState {
     tick: 0,
     prevPortOutputs,
     wireDecay,
-    latchState,
     oscillatorState,
   };
 }
@@ -196,7 +190,6 @@ export function stepBrain(
   const outputSums: Record<string, number> = {};
 
   const nextWireDecay: Record<string, WireDecayState> = { ...state.wireDecay };
-  const nextLatchState: Record<string, 0 | 1> = { ...state.latchState };
   const nextOscState: Record<string, PacemakerState> = { ...state.oscillatorState };
 
   const evalIncomingPort = (nodeId: string, inPort: string): { sum: number; connected: boolean } => {
@@ -282,22 +275,6 @@ export function stepBrain(
         break;
       }
 
-      case 'latch': {
-        const { sum: setSum } = evalIncomingPort(node.id, 'set');
-        const { sum: rstSum } = evalIncomingPort(node.id, 'reset');
-        const prevBit = state.latchState[node.id] ?? 0;
-        let nextBit: 0 | 1 = prevBit;
-        if (rstSum >= 1) {
-          nextBit = 0;
-        } else if (setSum >= 1) {
-          nextBit = 1;
-        }
-        nextLatchState[node.id] = nextBit;
-        curPortValues[portKey(node.id, 'out')] = nextBit;
-        nodeValues[node.id] = nextBit;
-        break;
-      }
-
       case 'pacemaker': {
         const { sum: enSum, connected } = evalIncomingPort(node.id, 'enable');
         const enabled = !connected || enSum >= 1;
@@ -371,7 +348,6 @@ export function stepBrain(
     tick: state.tick + 1,
     prevPortOutputs: { ...curPortValues },
     wireDecay: nextWireDecay,
-    latchState: nextLatchState,
     oscillatorState: nextOscState,
   };
 

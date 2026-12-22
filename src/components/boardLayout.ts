@@ -35,10 +35,9 @@ export function boardLayout({ nodes, wires }: BrainGraph, { width, height }: Siz
   const pieces = nodes.map((node): Piece => {
     const sensor = node.kind === 'input';
     const group = sensor ? inputs : outputs;
-    const chip = node.kind === 'latch';
     const growth = node.kind === 'neuron' ? .82 + (node.threshold ?? 2) * .09 : 1;
-    const w = node.fixed ? span : chip ? diameter * 1.24 : diameter * growth;
-    const h = node.fixed ? Math.min(w * .65, height / group.length * .78) : chip ? diameter * 1.35 : w;
+    const w = node.fixed ? span : diameter * growth;
+    const h = node.fixed ? Math.min(w * .65, height / group.length * .78) : w;
     const margin = span + w / 2 + stud * 1.52;
     const x = node.fixed ? (sensor ? w / 2 : width - w / 2)
       : clamp(node.x * width / 720, margin, width - margin);

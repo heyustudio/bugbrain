@@ -46,13 +46,7 @@ export function Symbol({ kind }: { kind: string }) {
   return (
     <svg className="symbol" viewBox="-2 0 80 46" aria-hidden="true">
       {action ? <Ladybug/> : <Eye/>}
-      {kind === 'bumpNose' ?
-        <g strokeLinecap="round" strokeLinejoin="round">
-          <path d="M44 9h28" stroke="#673313" strokeWidth="13"/>
-          <path d="M44 8h28" stroke="#e68e39" strokeWidth="8"/>
-          <path d="m52 4-3 9m12-9-3 9m12-9-3 9" stroke="#fff3ca" strokeWidth="5"/>
-          <path d="M57 41V22M47 31l10-10 10 10" stroke="#fffce9" strokeWidth="6" fill="none"/>
-        </g> : <Direction side={side} turn={action}/>}
+      <Direction side={side} turn={action}/>
     </svg>
   );
 }

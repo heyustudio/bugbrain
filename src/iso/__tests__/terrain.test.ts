@@ -21,7 +21,6 @@ function ground(layout: CanopyLayout) {
 // camera position is available to the renderer.
 function grid(rows: string[]): CanopyLayout {
   return {
-    ends: [],
     deck: rows.flatMap((row, gy) => [...row].flatMap((symbol, gx) =>
       symbol === '#' ? [{ gx: gx - 4, gy: gy - 3 }] : [])),
   };
@@ -74,13 +73,11 @@ describe('Geometry generated from layout data', () => {
     }
   });
 
-  it('rejects duplicate surfaces, intersecting exits and unsupported attachments', () => {
+  it('rejects duplicate surfaces, empty terrain and unsupported actors', () => {
     const plan = grid(['##']);
     const anchor = plan.deck[0];
-    expect(() => compileTerrain({ ...plan, deck: [anchor, anchor] })).toThrow(/duplicate/);
-    expect(() => compileTerrain({ ...plan, ends: [{ ...anchor, kind: 'stop', dir: 0 }] })).toThrow(/free outer/);
-    expect(() => compileTerrain({ ...plan, ends: [{ gx: 0, gy: 0, kind: 'twig', dir: 0, length: 1 }] })).toThrow(/free outer/);
+    expect(() => compileTerrain({ deck: [] })).toThrow(/Missing terrain/);
+    expect(() => compileTerrain({ deck: [anchor, anchor] })).toThrow(/duplicate/);
     expect(() => compileTerrain({ ...plan, berrySigns: [{ gx: 0, gy: 0 }] })).toThrow(/Missing ground/);
-    expect(() => compileTerrain({ ...grid(['#.#']), ends: [{ ...anchor, kind: 'twig', dir: 0, length: 2 }] })).toThrow(/Overlapping twig/);
   });
 });

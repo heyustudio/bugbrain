@@ -18,8 +18,6 @@ export const DIR_VECTORS: Record<Direction, { dx: number; dy: number }> = {
 export interface GridPoint { gx: number; gy: number }
 export interface Facing extends GridPoint { dir: Direction }
 
-export type BranchEnd = Facing & ({ kind: 'stop' } | { kind: 'twig'; length: number });
-
 export interface HawkPatrol {
   id: string;
   from: { gx: number; gy: number };
@@ -31,7 +29,6 @@ export interface HawkPatrol {
 
 export interface CanopyLayout {
   deck: GridPoint[];
-  ends: BranchEnd[];
 }
 
 export interface CanopyLevelSpec extends CanopyLayout {
@@ -51,7 +48,7 @@ export interface CanopyLevelSpec extends CanopyLayout {
   berrySigns: { gx: number; gy: number }[];
   hawks: HawkPatrol[];
 
-  /** Require remaining safe for N ticks after last aphid is eaten (catches overshoot onto twigs/gaps) */
+  /** Require remaining safe for N ticks after last aphid is eaten (catches overshoot off edges) */
   settleTicksAfterWin: number;
   maxTicks: number;
 
@@ -68,7 +65,7 @@ export interface CanopyLevelSpec extends CanopyLayout {
 }
 
 export type SimStatus = 'ready' | 'running' | 'won' | 'failed';
-export type FailReason = 'fall' | 'twig' | 'hawk' | 'timeout' | null;
+export type FailReason = 'fall' | 'hawk' | 'timeout' | null;
 
 export interface LadybugState {
   gx: number;
@@ -77,7 +74,7 @@ export interface LadybugState {
   prevGy: number;
   dir: Direction;
   prevDir: Direction;
-  action: 'idle' | 'walk' | 'turnL' | 'turnR' | 'bonk' | 'freeze' | 'fall' | 'caught';
+  action: 'idle' | 'walk' | 'turnL' | 'turnR' | 'freeze' | 'fall' | 'caught';
   /** True when standing still safely under hawk shadow */
   tucked: boolean;
 }
@@ -98,6 +95,4 @@ export interface CanopyWorldState {
   berryTriggered: boolean;
   /** Whether an aphid was munched on this tick */
   ateAphidThisTick: boolean;
-  /** Coordinates of snapped twig if failReason === 'twig' */
-  snappedTwig?: { gx: number; gy: number };
 }

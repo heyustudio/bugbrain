@@ -11,7 +11,7 @@ import { swoopPose } from '../swoop';
 it.each([3, 6])('animates one dive across level %i’s consecutive freeze beats', index => {
   const level = CHAPTER_1_LEVELS[index - 1];
   const brain = starterBrain(level);
-  if (index === 3) brain.wires.push(wire('in_shadow', 'out_walk', -2));
+  if (index === 3) brain.wires.push(wire('in_shadow', 'out_walk', -1));
   const route = playback(level, brain);
   const frozen = route.filter(world => world.ladybug.tucked);
   const at = (i: number, t: number) => swoopPose(frozen[i], route, t, level.hawks, .5)!;
