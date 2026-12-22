@@ -76,7 +76,8 @@ export function useBoard(brain: BrainGraph, onEdit: (graph: BrainGraph) => void,
       }
     }
     function outside(e: globalThis.PointerEvent) {
-      if (!board.current?.contains(e.target as Node)) clear();
+      const el = e.target as Element | null;
+      if (!board.current?.contains(el) && !el?.closest('.meter')) clear();
     }
     document.addEventListener('keydown', cancel);
     document.addEventListener('pointerdown', outside, true);

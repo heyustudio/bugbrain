@@ -1,11 +1,12 @@
 .game {
-  --deck-h: 33%;
-  --deck-w: min(80vw, 126dvh);
-  --deck-b: max(3.2vh, env(safe-area-inset-bottom));
-  --run: clamp(62px, 13.5vmin, 148px);
+  --deck-h: 50%;
+  --deck-w: min(97%, 95dvh);
+  --deck-b: max(clamp(12px, 1.8dvh, 20px), env(safe-area-inset-bottom));
+  --run: clamp(56px, 7.6dvh, 78px);
+  --rim-max: clamp(38px, 7vmin, 66px);
+  --hud-control: clamp(44px, 7.2vmin, 72px);
   background: #0a3b31;
 }
-.game.advanced { --deck-h: 42%; --deck-w: min(89vw, 153dvh); }
 .forest {
   position: absolute;
   inset: 0 0 calc(var(--deck-h) + var(--deck-b)) 0;
@@ -31,14 +32,18 @@
 .forest { container-type: size; }
 .forest canvas { inset: 0; width: 100%; height: 126%; z-index: 1; mask-image: linear-gradient(#000 77%, transparent 99%); }
 .forest .pollen { height: 100dvh; }
+.game .hud {
+  --control: var(--hud-control);
+  gap: clamp(6px, 1.8vw, 18px);
+}
 .game .hud h1 {
   position: static;
   translate: none;
-  margin: 0 auto 0 calc(var(--pad) * .72);
-  font-size: clamp(24px, 5.1vmin, 56px);
+  margin: 0 auto 0 0;
+  font-size: clamp(22px, 6vw, 48px);
   pointer-events: none;
 }
-.game-tools { display: flex; align-items: center; gap: var(--pad); }
+.game-tools { display: flex; align-items: center; gap: clamp(6px, 1.8vw, 18px); }
 .catch {
   display: flex;
   padding: .15em .31em .2em;
@@ -46,7 +51,7 @@
   background: linear-gradient(#271707c9, #43210add);
   box-shadow: inset 0 .08em .2em #160700a6, 0 .055em #fff5ba70;
   gap: .1em;
-  font-size: clamp(22px, 4.5vmin, 51px);
+  font-size: clamp(19px, 5.4vw, 44px);
 }
 .catch img {
   width: 1em;
@@ -157,66 +162,65 @@
   .victory .stars { font-size: min(15dvh, 70px); }
   .actions .large { --control: clamp(48px, 17dvh, 80px); }
 }
-@media (max-aspect-ratio: 11/10) {
-  .game, .game.advanced { --deck-w: min(97%, 95dvh); --deck-h: 47%; --run: clamp(68px, 10dvh, 122px); }
-  .game.advanced { --deck-h: 52%; }
-  .game[data-puzzle="1"], .game[data-puzzle="2"] { --deck-h: min(42%, calc(46vw + var(--run) + 1.6dvh)); }
-  .game .hud h1 { font-size: 6.3vw; }
-  .game-tools { gap: 1.9vw; }
-  .catch { font-size: clamp(19px, 6.2vw, 42px); }
-}
-@media (max-height: 480px) and (min-aspect-ratio: 11/10) {
-  .game, .game.advanced { --deck-w: min(97vw, 186dvh); --deck-h: 44%; --run: 15dvh; }
-  .game.advanced { --deck-h: 53%; }
-  .game .hud { --control: 40px; }
-  .game .hud h1 { font-size: 6dvh; }
-  .simple .hud h1 { position: absolute; left: 50%; margin: 0; translate: -50% 0; }
-  .game[data-puzzle="6"] .catch { position: absolute; left: 23%; }
-}
-@media (max-aspect-ratio: 11/10) and (max-height: 745px) {
-  .game[data-puzzle="6"] .catch {
-    position: absolute;
-    left: var(--left);
-    top: calc(var(--top) + var(--control) * 1.22);
+@media (min-aspect-ratio: 1/1) and (min-width: 540px) {
+  .game {
+    --deck-w: 52vw;
+    --deck-t: var(--top);
+    --deck-r: var(--right);
+    --deck-b: max(clamp(10px, 2dvh, 20px), env(safe-area-inset-bottom));
+    --run: clamp(48px, 8.6vmin, 78px);
+    --hud-control: clamp(36px, min(6.6vmin, 5vw), 66px);
   }
-}
-@media (min-aspect-ratio: 13/10) and (min-width: 540px) {
-  .game.advanced {
-    --deck-w: max(51.5vw, 298px);
-    --deck-h: min(71dvh, 48vw);
-    --deck-b: max(7.8dvh, env(safe-area-inset-bottom));
-    --run: clamp(52px, 12.5vmin, 116px);
+  .game .hud {
+    width: calc(100% - var(--deck-w) - var(--deck-r));
+    padding-right: clamp(8px, 1.4vw, 22px);
+    gap: clamp(5px, 1vw, 16px);
   }
-  .advanced .forest { inset: 0 calc(var(--deck-w) + 2.5vw) 5dvh 0; }
-  .advanced .plate { width: 100vw; height: 100dvh; object-position: center; }
-  .advanced .forest::before { inset: 84% 0 auto; height: 26%; width: 100vw; }
-  .advanced .forest::after, .advanced .pollen { width: 100vw; }
-  .advanced .deck {
+  .game .hud h1 {
+    font-size: clamp(19px, min(4.2vmin, 3.1vw), 46px);
+  }
+  .game .game-tools {
+    gap: clamp(5px, 1vw, 16px);
+  }
+  .game .catch {
+    font-size: clamp(15px, min(3.6vmin, 2.5vw), 38px);
+  }
+  .game .forest {
+    inset: 0 calc(var(--deck-w) + var(--deck-r) + clamp(4px, .6vw, 12px)) 4dvh 0;
+  }
+  .game .plate { width: 100vw; height: 100dvh; object-position: center; }
+  .game .forest::before { inset: 84% 0 auto; height: 26%; width: 100vw; }
+  .game .forest::after, .game .pollen { width: 100vw; }
+  .game .deck {
     left: auto;
-    right: max(2vw, env(safe-area-inset-right));
+    right: var(--deck-r);
+    top: var(--deck-t);
+    bottom: var(--deck-b);
+    height: auto;
     translate: none;
-    grid-template-columns: 1fr var(--run) 1fr;
-    grid-template-rows: minmax(0, 1fr) var(--run);
-    gap: max(9px, 1.6vh) var(--gap);
-    --key: clamp(34px, 7.8vmin, 70px);
+    --key: clamp(36px, 6.4vmin, 58px);
   }
-  .advanced .frame { grid-area: 1 / 1 / 2 / -1; }
-  .advanced .edit-actions { flex-direction: row; grid-area: 2 / 1; }
-  .advanced .go { grid-area: 2 / 2; }
-  .advanced .run-actions { grid-area: 2 / 3; }
-  .advanced .game-tools .catch { position: absolute; left: max(24vw, calc(var(--left) + 23vmin)); }
-  .advanced .timeline { bottom: 3%; }
-  .advanced .outcome { max-width: var(--deck-w); }
-  .advanced .meter { max-width: calc(var(--deck-w) - 8px); }
-  .advanced .dial { height: min(8.75vmin, 76px); width: clamp(160px, 25vw, 338px); }
-  .advanced .meter { --knob: clamp(20px, 3.95vmin, 38px); }
+  .game .timeline { bottom: 3%; }
+  .game .outcome {
+    bottom: auto;
+    top: calc(var(--rim-max) * .42 + 6px);
+    max-width: calc(100% - var(--rim-max) * 1.1);
+    z-index: 6;
+  }
+  .game .dial {
+    width: clamp(136px, min(28vw, 36vmin), 320px);
+  }
 }
-@media (min-aspect-ratio: 13/10) and (min-width: 540px) and (max-height: 520px) {
- .game.advanced { --deck-h: 74%; --deck-b: max(3dvh, env(safe-area-inset-bottom)); --run: 13.8dvh; }
- .advanced .meter { --knob: 22px; --control: 34px; }
- .advanced .dial { height: 42px; }
- .advanced .edit-actions:has(button:nth-child(3)) { --control: min(10vmin, 36px); }
- .advanced .game-tools .catch { left: max(23vw, 132px); }
+@media (min-aspect-ratio: 1/1) and (min-width: 540px) and (max-height: 480px) {
+  .game {
+    --top: max(env(safe-area-inset-top), 10px);
+    --deck-b: max(10px, env(safe-area-inset-bottom));
+    --run: clamp(44px, 12.2dvh, 54px);
+    --hud-control: clamp(34px, 9.5dvh, 42px);
+  }
+  .game .deck { --key: clamp(30px, 9dvh, 42px); --row-gap: 6px; }
+  .game .meter { --knob: 20px; --control: 32px; padding: 3px 10px; }
+  .game .dial { height: 38px; }
 }
 .scene-error {
   position: absolute;
@@ -237,24 +241,23 @@
 .game .forest { transition: opacity .2s; }
 .game.expanded .forest { opacity: .18; pointer-events: none; }
 .game.expanded .catch { opacity: 0; pointer-events: none; }
+.game.expanded .hud {
+  width: 100%;
+  padding-right: var(--right);
+}
 .game.expanded .deck {
   left: 50%;
   right: auto;
   translate: -50%;
-  width: min(96vw, 1200px);
-  height: calc(100dvh - var(--top) - var(--control) * 1.05 - var(--deck-b) - 18px);
-  grid-template-columns: 1fr var(--run) 1fr;
-  grid-template-rows: minmax(0, 1fr) var(--run);
-  gap: max(8px, 1.4vh) var(--gap);
+  top: calc(var(--top) + var(--hud-control) * 1.05 + clamp(12px, 1.8dvh, 18px));
+  bottom: var(--deck-b);
+  width: max(var(--deck-w), min(calc(100vw - var(--left) - var(--right)), 1600px));
+  height: auto;
   z-index: 2;
 }
-.game.expanded .frame { grid-area: 1 / 1 / 2 / -1; }
-.game.expanded .edit-actions { flex-direction: row; grid-area: 2 / 1; }
-.game.expanded .go { grid-area: 2 / 2; }
-.game.expanded .run-actions { grid-area: 2 / 3; }
-.game.expanded .meter, .game.expanded .outcome {
+.game.expanded .outcome {
   bottom: auto;
-  top: 8px;
+  top: calc(var(--rim-max) * .42 + 6px);
   left: 50%;
   translate: -50% 0;
   z-index: 6;

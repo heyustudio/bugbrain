@@ -55,7 +55,6 @@ export function Puzzle({ level, saved, chapterCleared, onEdit, onWin, onMap, onN
   const [panel, setPanel] = useState<'menu' | 'victory' | null>(null);
   const [hint, setHint] = useState(false);
   const world = route[preview ?? run.tick];
-  const winding = level.deck.some(p => p.gx !== level.start.gx) && level.deck.some(p => p.gy !== level.start.gy);
   const scene = trail?.[0] ?? world;
   const won = preview === undefined && world.status === 'won';
   const failed = preview === undefined && world.status === 'failed';
@@ -177,7 +176,7 @@ export function Puzzle({ level, saved, chapterCleared, onEdit, onWin, onMap, onN
   });
 
   return (
-    <main className={`scene game ${winding ? 'advanced' : 'simple'} ${expanded ? 'expanded' : ''}`} data-puzzle={level.index}>
+    <main className={`scene game ${expanded ? 'expanded' : ''}`} data-puzzle={level.index}>
       <IsometricStage world={scene} route={trail ?? route} trail={trail} level={level} tickMs={tickMs} changedAt={run.changedAt} paused={!!panel}
         limit={brain.wires.length && !won ? route.length - 1 : 0} scrubbing={preview !== undefined}
         onScrub={tick => { setPlaying(false); setPreview(tick); }}
