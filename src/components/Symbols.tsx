@@ -38,8 +38,11 @@ function Direction({ side, turn }: { side: number; turn: boolean }) {
 }
 
 export function Symbol({ kind }: { kind: string }) {
-  if (kind === 'berrySign' || kind === 'skyShadow') {
-    return <img className={`symbol ${kind}`} src={kind === 'skyShadow' ? '/assets/forest/hawk.webp' : '/assets/forest/berry.webp'} alt=""/>;
+  if (kind === 'berrySign' || kind === 'skyShadow' || kind === 'bias') {
+    const src = kind === 'skyShadow' ? '/assets/forest/hawk.webp'
+      : kind === 'berrySign' ? '/assets/forest/berry.webp'
+      : '/assets/forest/bolt.webp';
+    return <img className={`symbol ${kind}`} src={src} alt=""/>;
   }
   const action = kind === 'walk' || kind === 'turnL' || kind === 'turnR';
   const side = kind.endsWith('L') ? -1 : kind.endsWith('R') ? 1 : 0;
@@ -47,19 +50,6 @@ export function Symbol({ kind }: { kind: string }) {
     <svg className="symbol" viewBox="-2 0 80 46" aria-hidden="true">
       {action ? <Ladybug/> : <Eye/>}
       <Direction side={side} turn={action}/>
-    </svg>
-  );
-}
-
-export function Neuron() {
-  return (
-    <svg viewBox="0 0 48 48" className="cell" aria-hidden="true">
-      <g stroke="#fff6f6" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" fill="none">
-        <path d="m24 24 1-13-4-6m4 6 6-5M24 24l13-4 4-7m-4 7 8 3M24 24l8 11-1 7m1-7 8 2M24 24l-10 9v8m0-8-8 2M24 24 10 18l-6 2m6-2-1-8"/>
-      </g>
-      <path d="M25 8Q26 21 39 19Q27 23 33 37Q25 27 13 35Q19 23 8 17Q23 22 25 8Z"
-        stroke="#ffe8ff" strokeWidth="3" fill="#fff5ff"/>
-      <circle cx="24" cy="24.5" r="5" fill="#9536cc"/>
     </svg>
   );
 }

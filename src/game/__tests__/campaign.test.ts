@@ -82,6 +82,45 @@ describe('Sunlit Canopy campaign', () => {
     expect(runCanopySimulation(level, solved).finalWorld.status).toBe('won');
   });
 
+  it('migrates legacy placeable bias nodes onto the fixed Level 4 bias input and drops them elsewhere', () => {
+    const lv4 = CHAPTER_1_LEVELS[3];
+    const saved = {
+      nodes: [
+        ...lv4.initialBrain.nodes.filter(n => n.kind !== 'bias'),
+        { id: 'bias_1', kind: 'bias' as const, biasValue: -1, x: 350, y: 258 },
+      ],
+      wires: [
+        wire('in_ahead', 'out_walk'),
+        wire('bias_1', 'out_turnR', -1),
+        wire('in_ahead', 'out_turnR', -1),
+      ],
+    };
+    const migrated = restoreBrain(lv4, saved);
+    expect(migrated.nodes.filter(n => n.kind === 'bias')).toHaveLength(1);
+    expect(migrated.nodes.find(n => n.kind === 'bias')?.fixed).toBe(true);
+    expect(migrated.wires.find(w => w.fromNode === 'power')?.weight).toBe(1);
+    expect(runCanopySimulation(lv4, migrated).finalWorld.status).toBe('won');
+
+    const lv5 = CHAPTER_1_LEVELS[4];
+    const saved5 = cloneBrain(starterBrain(lv5));
+    saved5.nodes.push({ id: 'bias_1', kind: 'bias', biasValue: 1, x: 350, y: 258 });
+    saved5.wires.push(wire('bias_1', 'out_turnR', 1));
+    const restored5 = restoreBrain(lv5, saved5);
+    expect(restored5.nodes.some(n => n.kind === 'bias')).toBe(false);
+    expect(restored5.wires.some(w => w.fromNode === 'bias_1')).toBe(false);
+  });
+
+  it('places the fixed Level 4 bias tile in the left input column', () => {
+    const lv4 = CHAPTER_1_LEVELS[3];
+    const { pieces } = boardLayout(starterBrain(lv4), { width: 632, height: 364 });
+    const ahead = pieces.find(p => p.node.id === 'in_ahead')!;
+    const power = pieces.find(p => p.node.id === 'power')!;
+    expect(power.x).toBe(ahead.x);
+    expect(power.width).toBe(ahead.width);
+    expect(power.height).toBe(ahead.height);
+    expect(power.y).toBeGreaterThan(ahead.y);
+  });
+
   it('leaves a selectable span between short connections and the socket hit areas', () => {
     const level = CHAPTER_1_LEVELS[5];
     const graph = followHints(level, starterBrain(level));
@@ -98,7 +137,7 @@ describe('Sunlit Canopy campaign', () => {
   it.each([{ width: 290, height: 205 }, { width: 632, height: 364 }])(
     'can move a block onto the busy finale without hiding existing sockets at $width px', size => {
       const initial = starterBrain(CHAPTER_1_LEVELS[5]);
-      const stack = addBlock(initial, 'bias');
+      const stack = addBlock(initial, 'neuron');
       const added = stack.nodes.at(-1)!;
       const memory = stack.nodes.find(n => n.id === 'memory')!;
       added.x = memory.x;

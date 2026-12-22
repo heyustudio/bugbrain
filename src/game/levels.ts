@@ -18,6 +18,21 @@ function makeSensor(
   };
 }
 
+function makeBias(
+  id: string,
+  y: number,
+): BrainNode {
+  return {
+    id,
+    kind: 'bias',
+    label: 'Always',
+    biasValue: 1,
+    x: 86,
+    y,
+    fixed: true,
+  };
+}
+
 function makeActuator(
   id: string,
   key: string,
@@ -186,10 +201,11 @@ const LEVEL_4: CanopyLevelSpec = {
   maxTicks: 30,
   allowedWeights: [-2, -1, 1, 2],
   allowDecay: false,
-  palette: ['bias', 'neuron'],
-  par: { maxBlocks: 1, maxTicks: 15 },
+  palette: ['neuron'],
+  par: { maxBlocks: 0, maxTicks: 15 },
   initialBrain: emptyBrain([
-    makeSensor('in_ahead', 'branchAhead', 'Ahead', 175),
+    makeSensor('in_ahead', 'branchAhead', 'Ahead', 120),
+    makeBias('power', 230),
     makeActuator('out_walk', 'walk', 'Walk', 92),
     makeActuator('out_turnL', 'turnL', 'Left', 175),
     makeActuator('out_turnR', 'turnR', 'Right', 258),
@@ -226,7 +242,7 @@ const LEVEL_5: CanopyLevelSpec = {
   maxTicks: 32,
   allowedWeights: [-2, -1, 1, 2],
   allowDecay: false,
-  palette: ['neuron', 'bias'],
+  palette: ['neuron'],
   par: { maxBlocks: 0, maxTicks: 18 },
   initialBrain: emptyBrain([
     makeSensor('in_ahead', 'branchAhead', 'Ahead', 78),
@@ -276,7 +292,7 @@ const LEVEL_6: CanopyLevelSpec = {
   maxTicks: 46,
   allowedWeights: [-2, -1, 1, 2],
   allowDecay: false,
-  palette: ['neuron', 'bias'],
+  palette: ['neuron'],
   par: { maxBlocks: 2, maxTicks: 24 },
   initialBrain: emptyBrain([
     makeSensor('in_ahead', 'branchAhead', 'Ahead', 56),

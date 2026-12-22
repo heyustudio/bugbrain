@@ -10,7 +10,7 @@ export type BrainNodeKind =
   | 'neuron'
   | AbstractionChipKind;
 
-export type PaletteBlockKind = 'neuron' | 'bias' | AbstractionChipKind;
+export type PaletteBlockKind = 'neuron' | AbstractionChipKind;
 
 export interface PortDef {
   name: string;

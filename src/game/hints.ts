@@ -52,11 +52,11 @@ export function nextHint(level: CanopyLevelSpec, brain: BrainGraph): Hint {
   for (const part of template.nodes) {
     if (part.fixed) continue;
     const match = brain.nodes.find(n => n.id === aliases.get(part.id))!;
-    const value = level.index === 2 ? 2 : part.threshold ?? part.biasValue!;
-    const current = match.threshold ?? match.biasValue!;
+    const value = level.index === 2 ? 2 : part.threshold!;
+    const current = match.threshold!;
     if (value !== current) return {
       action: 'adjust', part: { kind: 'node', id: match.id }, value,
-      signed: match.kind === 'bias', up: value > current,
+      signed: false, up: value > current,
     };
   }
   for (const link of expected) {

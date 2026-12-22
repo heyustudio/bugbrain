@@ -6,7 +6,7 @@ import { CanopyLevelSpec, CanopyWorldState } from '../game/types';
 import { BoardTools, pieceName } from './BoardTools';
 import { Piece, Socket, wireCurve } from './boardLayout';
 import { Icon, Round } from './Controls';
-import { Neuron, Symbol } from './Symbols';
+import { Symbol } from './Symbols';
 import { Guide, HintBubble } from './Guide';
 import { SparkMarks, Sparks } from './Sparks';
 import { useBoard } from './useBoard';
@@ -106,24 +106,30 @@ function Tile({ piece, editor, world }: {
   });
   if (node.fixed) {
     const port = piece.sockets[0];
+    const input = node.kind === 'input' || node.kind === 'bias';
     return (
       <button style={style} data-testid={`node-${node.id}`}
-        className={`tile ${node.kind} ${lit ? 'lit' : ''}`} {...handlers({ kind: 'socket', port })}
-        aria-label={label + (node.kind === 'input' ? ' sensor' : ' action')} aria-pressed={source?.id === port.id}>
-        <Symbol kind={node.key!}/>
-        <span {...studProps(port)}>{node.kind === 'input' && !!value && <Sparks value={value}/>}</span>
+        className={`tile ${input ? 'input' : node.kind} ${lit ? 'lit' : ''}`} {...handlers({ kind: 'socket', port })}
+        aria-label={label + (node.kind === 'input' ? ' sensor' : node.kind === 'bias' ? ' input' : ' action')} aria-pressed={source?.id === port.id}>
+        <Symbol kind={node.key ?? node.kind}/>
+        <span {...studProps(port)}>{input && !!value && <Sparks value={value}/>}</span>
       </button>
     );
   }
+  const threshold = node.threshold ?? 2;
+  const incoming = world.trace?.portSums[portKey(node.id, 'in')] ?? 0;
+  const filled = world.trace ? Math.max(0, Math.min(threshold, incoming)) : 0;
   return (
     <div style={style} className={`block ${node.kind} ${lit ? 'lit' : ''} ${chosen ? 'chosen' : ''}`}>
       <button className="core" aria-label={label} {...handlers({ kind: 'node', id: node.id })} data-testid={`node-${node.id}`}>
-        {node.kind === 'neuron' ? <Sparks value={node.threshold ?? 2}/> : <Sparks value={node.biasValue ?? 1} signed/>}
+        <Sparks value={threshold} slots filled={filled}/>
       </button>
       {piece.sockets.map(port => (
         <button key={port.id} {...studProps(port)} {...handlers({ kind: 'socket', port })}
           style={{ top: height / 2 + port.y - y }} aria-pressed={source?.id === port.id}
-          aria-label={`${label} ${port.name}`}/>
+          aria-label={`${label} ${port.name}`}>
+          {port.direction === 'out' && lit && <Sparks value={1}/>}
+        </button>
       ))}
     </div>
   );
@@ -166,8 +172,8 @@ export function CircuitBoard({ brain, level, world, signals, onEdit, onPreview, 
       <div className="edit-actions" onPointerDownCapture={onPause}>
         {palette.map(tool => (
           <button key={tool} className={`supply ${tool} ${hint && cue.action === 'add' && cue.tool === tool ? 'inviting' : ''}`} {...handlers({ kind: 'tray', tool })}
-            aria-label={`Add ${tool === 'bias' ? 'Always' : tool}`} data-testid={`add-tool-${tool}`}>
-            {tool === 'neuron' ? <Neuron/> : <img src="/assets/forest/bolt.webp" alt=""/>}
+            aria-label={`Add ${tool}`} data-testid={`add-tool-${tool}`}>
+            <span className="core"><Sparks value={1} slots/></span>
             <Icon name="add"/>
           </button>
         ))}

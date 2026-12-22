@@ -13,9 +13,9 @@ function caption(hint: Hint, level: CanopyLevelSpec) {
       if (hint.link.fromNode === hint.link.toNode) return 'Loop back to remember.';
       return level.hint;
     case 'adjust':
-      return <>Tap, then slide to <Sparks value={hint.value} signed={hint.signed}/></>;
+      return <>Tap, then slide to <Sparks value={hint.value} signed={hint.signed} slots={!hint.signed}/></>;
     case 'cut': return 'Tap the wire to remove it.';
-    case 'add': return hint.tool === 'bias' ? 'Drag in an Always block.' : 'Drag in a neuron.';
+    case 'add': return 'Drag in a neuron.';
     case 'run': return 'Ready to play!';
   }
 }
