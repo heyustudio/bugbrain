@@ -152,10 +152,6 @@ export function CircuitBoard({ brain, level, world, signals, onEdit, onPreview, 
             <Tile key={piece.node.id} piece={piece} editor={editor} world={signals}/>
           )}
           {showHand && <Guide hint={cue} layout={layout}/>}
-          {selected &&
-            <BoardTools key={selected.id} brain={brain} part={selected} level={level} onEdit={onEdit}
-              target={(hint || tutorial) && cue.action === 'adjust' && cue.part.id === selected.id ? cue.value : undefined}
-              commit={editor.commit} preview={editor.setPreview}/>}
         </div>
         <Round className="expand-btn" icon={expanded ? 'collapse' : 'expand'}
           label={expanded ? 'Shrink board' : 'Expand board'}
@@ -163,6 +159,10 @@ export function CircuitBoard({ brain, level, world, signals, onEdit, onPreview, 
           onClick={() => { clear(); onExpand(); }}/>
       </div>
       {hint && !selected && <HintBubble hint={cue} level={level} dismiss={dismissHint}/>}
+      {selected &&
+        <BoardTools key={selected.id} brain={brain} part={selected} level={level} onEdit={onEdit} onPause={onPause}
+          target={(hint || tutorial) && cue.action === 'adjust' && cue.part.id === selected.id ? cue.value : undefined}
+          commit={editor.commit} preview={editor.setPreview}/>}
       <div className="edit-actions" onPointerDownCapture={onPause}>
         {palette.map(tool => (
           <button key={tool} className={`supply ${tool} ${hint && cue.action === 'add' && cue.tool === tool ? 'inviting' : ''}`} {...handlers({ kind: 'tray', tool })}

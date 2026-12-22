@@ -19,10 +19,11 @@ interface Props {
   commit: (next: BrainGraph, sound?: 'remove' | 'connect') => void;
   preview: (graph?: BrainGraph) => void;
   onEdit: (graph: BrainGraph) => void;
+  onPause: () => void;
   target?: number;
 }
 
-export function BoardTools({ level, brain, part, commit, preview, onEdit, target }: Props) {
+export function BoardTools({ level, brain, part, commit, preview, onEdit, onPause, target }: Props) {
   const [position, setPosition] = useState<number>();
   const sliding = useRef(false);
   const node = part.kind === 'node' && brain.nodes.find(n => n.id === part.id);
@@ -40,7 +41,8 @@ export function BoardTools({ level, brain, part, commit, preview, onEdit, target
   }
 
   return (
-    <div className="meter" role="group" aria-label="Edit circuit" data-testid={`${part.kind}-inspector`}>
+    <div className="meter" role="group" aria-label="Edit circuit" data-testid={`${part.kind}-inspector`}
+      onPointerDownCapture={onPause} onKeyDownCapture={onPause}>
       {scale && choices.length > 1 && (
         <div className={`dial ${scale.property}`} style={{
           '--mark': (100 * index / (choices.length - 1)) + '%',
