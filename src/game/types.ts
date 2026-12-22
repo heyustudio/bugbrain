@@ -15,59 +15,10 @@ export const DIR_VECTORS: Record<Direction, { dx: number; dy: number }> = {
   3: { dx: 0, dy: -1 },
 };
 
-export type KenneyTileId =
-  | 'oak_branch'
-  | 'oak_log'
-  | 'birch_log'
-  | 'leaf_bright'
-  | 'leaf_mid'
-  | 'leaf_deep'
-  | 'leaf_lime'
-  | 'grass_earth'
-  | 'moss_stone'
-  | 'dirt'
-  | 'sand'
-  | 'brick'
-  | 'stone'
-  | 'water'
-  | 'crate'
-  | 'dark_bark';
+export interface GridPoint { gx: number; gy: number }
+export interface Facing extends GridPoint { dir: Direction }
 
-export type PropId =
-  | 'twig_x'
-  | 'twig_y'
-  | 'oak_stump'
-  | 'berry_sign'
-  | 'canopy_flowers'
-  | 'canopy_mushroom'
-  | 'acorn_cluster';
-
-export type DeckTileKind = 'branch' | 'trunk' | 'twig_x' | 'twig_y' | 'stump';
-
-export interface DeckTile {
-  gx: number;
-  gy: number;
-  kind: DeckTileKind;
-  /** Optional alternate Kenney sprite for branch surface variety */
-  tileSprite?: KenneyTileId;
-}
-
-export interface SceneryBlock {
-  gx: number;
-  gy: number;
-  gz: number; // typically -2, -1, or 0 (non-walkable leaf clusters / trunk pillars)
-  sprite: KenneyTileId;
-}
-
-export interface DecorProp {
-  gx: number;
-  gy: number;
-  gz: number;
-  prop: PropId;
-  offsetX?: number;
-  offsetY?: number;
-  scale?: number;
-}
+export type BranchEnd = Facing & ({ kind: 'stop' } | { kind: 'twig'; length: number });
 
 export interface HawkPatrol {
   id: string;
@@ -78,25 +29,24 @@ export interface HawkPatrol {
   shadowRadius: number;
 }
 
-export interface CanopyLevelSpec {
+export interface CanopyLayout {
+  deck: GridPoint[];
+  ends: BranchEnd[];
+}
+
+export interface CanopyLevelSpec extends CanopyLayout {
+  scenery: 'glade' | 'brook' | 'twilight';
   id: string;
   chapter: 1;
   index: number; // 1..6
   title: string;
-  subtitle: string;
-  /** Brief friendly field note from the naturalist */
   briefing: string;
   /** Helpful gentle hint when player clicks Hint */
   hint: string;
-  /** Highlighted new concept pill */
-  newConcept?: string;
   /** Abstraction chip unlocked upon first victory of this level */
   unlocksChip?: AbstractionChipKind;
 
-  start: { gx: number; gy: number; dir: Direction };
-  deck: DeckTile[];
-  scenery: SceneryBlock[];
-  decor: DecorProp[];
+  start: Facing;
   aphids: { id: string; gx: number; gy: number }[];
   berrySigns: { gx: number; gy: number }[];
   hawks: HawkPatrol[];
@@ -136,7 +86,6 @@ export interface CanopyWorldState {
   tick: number;
   status: SimStatus;
   failReason: FailReason;
-  statusMessage: string | null;
   ladybug: LadybugState;
   eatenAphidIds: string[];
   /** Number of consecutive safe ticks survived since all aphids were eaten */

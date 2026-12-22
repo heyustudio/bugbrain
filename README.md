@@ -1,9 +1,34 @@
-# Bug Brain — Isometric Web Remake
+# Bug Brain
 
-A modern, mobile-web-friendly **2D isometric logic puzzle game** reimagining Tom Morton’s classic **Bug Brain** (2000)—spanning the **Ladybug**, **Inchworm**, and **Ant** chapters.
+Wire Ruby’s senses to her feet and help her eat every aphid. **Sunlit Canopy** is a six-level forest puzzle game inspired by Tom Morton’s *Bug Brain* (2000). It runs in a browser with WebGL 2.
 
-- **Pure, tactile cybernetic puzzle design:** Simple stepped weights (`-2, -1, +1, +2`), threshold neurons, synapse decay, and feedback loops—no bloat, no steep textbook math walls.
-- **Sunlit 2D isometric miniature dioramas:** Built with Kenney’s CC0 isometric terrain tiles, remastered isometric props, and procedural articulated 2.5D critters whose bodies and legs respond directly to your neural circuits.
-- **Earned abstraction chips:** Once you hand-wire a core mechanism (like a memory latch, decay oscillator, worm inch-cycle, or ant tripod gait), it unlocks as a compact reusable chip—keeping later complex puzzles joyful and readable even on mobile phones.
+## How to play
 
-> **Archive Note:** The earlier v1 HRM/Transformer vertical-slice prototype is preserved on branch `archive/v1-transformer-prototype` (tag `v1-transformer-prototype`). See GitHub Epic Issue #2 for the active v2 design plan and milestones.
+- Pick a stop on the forest path. Ruby marks the first unsolved level.
+- The blue symbols sense the world. The orange ladybugs walk or turn. Drag between gold dots or tap a pair to connect them.
+- Drag a block by its center to move it. Drag spare parts onto the board to add them.
+- Tap a block or wire to open its slider. Each lightning bolt on a neuron is one spark it needs to fire. Gold wires add sparks, pink wires subtract them, and two bolts double the signal. The lit trail previews the route while you adjust the slider.
+- A full branch gives two sparks. A fragile twig gives one and snaps. A striped rail blocks the way. An open edge is a drop.
+- Tap Play to run the circuit. Tap the forest for a single step, or drag across it to rewind or advance. The lightbulb demonstrates one move on the board.
+
+Each level awards a star for finishing and two more for meeting the block and move targets. The last puzzle unlocks a reusable memory latch. The browser saves wiring, best scores, unlocks and sound preferences.
+
+## Keyboard
+
+Use Tab and Enter to connect dots or open a part’s controls. Focus its slider and press an arrow key to adjust it. Delete removes a focused block or wire. Left and Right step through a paused run when the slider is closed. R resets Ruby. Escape closes the current tool or opens the menu. Ctrl/Cmd+Z undoes an edit. Add Shift to redo.
+
+## Development
+
+After installing dependencies, use `npm run dev` for the local app, `npm test` for the engine and scene tests, and `npm run build` followed by `npm run preview` to check production.
+
+### Level geometry
+
+Each entry in `src/game/levels.ts` defines solid grid cells, directional ends, actors, goals and scenery. Coordinates run east along positive X and south along positive Y. The four direction indices follow east, south, west and north. A rail or twig belongs to one outward-facing cell edge. Its attachment does not give the adjacent lane a new exit.
+
+`compileTerrain` in `src/game/terrain.ts` builds the lookup used by sensors, movement and scene assembly. In `src/iso`, the renderer traces the exposed cell edges, preserves holes, rounds the bark and mounts the attachments. One grid step is one world unit. Three.js uses X and Z for the ground and Y for elevation. The camera fits the footprint, including twig tips. Projection and picking use the same camera at any viewport size.
+
+Ruby’s legs sample the branch mesh. A failed run moves to the last supported point before gravity takes over. The prediction trail, fall marker and animation all use the same contact calculation. Tree decorations render behind a separate depth buffer so they cannot block a route. The forest images in `public/assets/forest` provide scenery and materials only.
+
+New canopy layouts need no level-specific path art or camera offsets. The tests exercise generated shapes, all four exits of every playable cell, contact timing, blocked paths, both level-five breaks, solutions, hints and saved circuits. Later ground-based chapters can reuse the surface and camera code with their own movement rules.
+
+Lilita One and Fredoka licenses are in `public/assets/fonts`. See [issue #2](https://github.com/heyustudio/neural-networks-game/issues/2) for the chapter plan. The transformer prototype remains on `archive/v1-transformer-prototype` and the `v1-transformer-prototype` tag.

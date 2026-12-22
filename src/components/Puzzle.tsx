@@ -1,0 +1,215 @@
+import { useEffect, useMemo, useState } from 'react';
+import { sfx } from '../audio/sfx';
+import { BrainGraph } from '../engine/types';
+import { restoreBrain, starterBrain } from '../game/circuits';
+import { playback } from '../game/simulator';
+import { biteTime, fallTime, snapTime } from '../iso/motion';
+import { CanopyLevelSpec, CanopyWorldState } from '../game/types';
+import IsometricStage from './IsometricStage';
+import { CircuitBoard } from './CircuitBoard';
+import { Round } from './Controls';
+import { Pause, Victory } from './Modals';
+import '../styles/game.css';
+
+
+type Props = {
+  level: CanopyLevelSpec;
+  saved?: BrainGraph;
+  muted: boolean;
+  canLatch: boolean;
+  chapterCleared: boolean;
+  onEdit: (brain: BrainGraph) => void;
+  onWin: (brain: BrainGraph, ticks: number) => void;
+  onSound: () => void;
+  onMap: () => void;
+  onNext?: () => void;
+};
+
+function playSound(world: CanopyWorldState) {
+  if (world.failReason === 'timeout') sfx.bonk();
+  else if (world.status === 'failed') world.failReason === 'hawk' ? sfx.hawk() : sfx.snap();
+  else if (world.ateAphidThisTick) sfx.munch();
+  else if (world.berryTriggered) sfx.berry();
+  else switch (world.ladybug.action) {
+    case 'freeze': sfx.freeze(); break;
+    case 'walk': sfx.step(); break;
+    case 'bonk': sfx.bonk(); break;
+    case 'turnL': case 'turnR': sfx.turn(); break;
+  }
+}
+
+const failure = { fall: 'Over the edge!', twig: 'Snap!', hawk: 'Spotted!', timeout: 'Out of moves!' };
+
+export function Puzzle({ level, saved, canLatch, chapterCleared, onEdit, onWin, onMap, onNext, onSound, muted }: Props) {
+  const [brain, setBrain] = useState(() => restoreBrain(level, saved));
+  const [history, setHistory] = useState<BrainGraph[]>([]);
+  const [future, setFuture] = useState<BrainGraph[]>([]);
+  // The simulator is deterministic. Playing, stepping and scrubbing all read
+  // the same short run, including the history of feedback loops and hawks.
+  const route = useMemo(() => playback(level, brain), [level, brain]);
+  const [trial, setTrial] = useState<BrainGraph>();
+  const trail = useMemo(() => trial && playback(level, trial), [level, trial]);
+  const [run, setRun] = useState(() => ({ tick: 0, changedAt: performance.now(), soundAt: 0 }));
+  const [preview, setPreview] = useState<number>();
+  const [playing, setPlaying] = useState(false);
+  const [speed, setSpeed] = useState(1);
+  const [panel, setPanel] = useState<'menu' | 'victory' | null>(null);
+  const [hint, setHint] = useState(false);
+  const world = route[preview ?? run.tick];
+  const winding = level.deck.some(p => p.gx !== level.start.gx) && level.deck.some(p => p.gy !== level.start.gy);
+  const scene = trail?.[0] ?? world;
+  const won = preview === undefined && world.status === 'won';
+  const failed = preview === undefined && world.status === 'failed';
+  const tickMs = 480 / speed;
+  const active = playing && !panel && preview === undefined;
+
+  function reset() {
+    setPlaying(false);
+    setRun({ tick: 0, changedAt: performance.now(), soundAt: 0 });
+    setPreview(undefined);
+    setTrial(undefined);
+    setPanel(null);
+    setHint(false);
+  }
+
+  function showHint() {
+    sfx.click();
+    setPlaying(false);
+    setHint(!hint);
+  }
+
+  function edit(next: BrainGraph, action: 'edit' | 'undo' | 'redo' = 'edit') {
+    if (won) return;
+    setHistory(action === 'undo' ? history.slice(0, -1) : [...history.slice(-39), brain]);
+    setFuture(action === 'undo' ? [...future, brain] : action === 'redo' ? future.slice(0, -1) : []);
+    setBrain(next);
+    onEdit(next);
+    reset();
+  }
+
+  function undo() {
+    if (history.length) { sfx.click(); edit(history[history.length - 1], 'undo'); }
+  }
+
+  function redo() {
+    if (future.length) { sfx.click(); edit(future[future.length - 1], 'redo'); }
+  }
+
+  function seek(tick: number, scrubbed = false) {
+    setPreview(undefined);
+    setHint(false);
+    const next = route[tick];
+    if (!next || won || tick === run.tick) return;
+    const now = performance.now();
+    const delay = next.ladybug.action === 'fall' ? snapTime : next.ateAphidThisTick ? tickMs * biteTime : 0;
+    const duration = next.ladybug.action === 'fall' ? fallTime : tickMs;
+    setRun({ tick, changedAt: now - (scrubbed ? duration : 0),
+      soundAt: tick > run.tick && next.status !== 'won' ? now + (scrubbed ? 0 : delay) : 0 });
+    if (next.status === 'won') {
+      onWin(brain, next.tick);
+      level.unlocksChip && !canLatch ? sfx.unlock() : sfx.win();
+    }
+    if (next.status !== 'running' || scrubbed) setPlaying(false);
+  }
+
+  function step() {
+    if (!won && !failed && brain.wires.length) seek(run.tick + 1);
+  }
+
+  useEffect(() => {
+    if (!run.soundAt) return;
+    const sound = window.setTimeout(() => playSound(route[run.tick]), run.soundAt - performance.now());
+    return () => clearTimeout(sound);
+  }, [route, run]);
+
+  function toggle() {
+    if (won) return;
+    if (failed) { reset(); return; }
+    if (!brain.wires.length) { setHint(true); return; }
+    setPlaying(!playing);
+    if (!playing) step();
+  }
+
+  // One timer per tick keeps the engine and the picture in sync. All side effects
+  // happen outside React state updaters, even during Strict Mode replays.
+  useEffect(() => {
+    if (!active) return;
+    const timeout = window.setTimeout(step, tickMs);
+    return () => clearTimeout(timeout);
+  }, [active, run, tickMs]);
+
+  useEffect(() => {
+    if (!won) return;
+    const timeout = window.setTimeout(() => setPanel('victory'), 800);
+    return () => clearTimeout(timeout);
+  }, [won]);
+
+  useEffect(() => {
+    function hide() {
+      if (document.hidden && active) setPanel('menu');
+    }
+    function key(e: KeyboardEvent) {
+      if (panel || won || e.defaultPrevented || preview !== undefined || document.querySelector('dialog[open]')) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        if (hint) setHint(false);
+        else setPanel('menu');
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        e.shiftKey ? redo() : undo();
+      } else if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (e.key === ' ' && !(e.target instanceof HTMLButtonElement)) {
+          e.preventDefault();
+          toggle();
+        } else if ((e.key.toLowerCase() === 's' || e.key === 'ArrowRight') && !active) step();
+        else if (e.key === 'ArrowLeft' && !active) seek(run.tick - 1, true);
+        else if (e.key.toLowerCase() === 'r') reset();
+      }
+    }
+    document.addEventListener('visibilitychange', hide);
+    window.addEventListener('keydown', key);
+    return () => {
+      document.removeEventListener('visibilitychange', hide);
+      window.removeEventListener('keydown', key);
+    };
+  });
+
+  return (
+    <main className={`scene game ${winding ? 'advanced' : 'simple'}`} data-puzzle={level.index}>
+      <IsometricStage world={scene} trail={trail} level={level} tickMs={tickMs} changedAt={run.changedAt} paused={!!panel}
+        limit={brain.wires.length && !won ? route.length - 1 : 0} scrubbing={preview !== undefined}
+        onScrub={tick => { setPlaying(false); setPreview(tick); }}
+        onSeek={tick => seek(tick, true)} onStep={() => playing ? setPlaying(false) : step()}/>
+      <header className="hud">
+        <Round icon="pause" label="Menu" onClick={() => setPanel('menu')} disabled={won}/>
+        <h1>Level {level.index}</h1>
+        <div className="game-tools">
+          <div className="catch" data-testid="aphid-counter" role="status"
+            aria-label={`${scene.eatenAphidIds.length} of ${level.aphids.length} aphids eaten`}>
+            {level.aphids.map((aphid, i) => <img key={aphid.id} src="/assets/forest/aphid.webp" alt=""
+              className={i < scene.eatenAphidIds.length ? 'collected' : ''}/>)}
+          </div>
+          <Round label="Hint" icon="bulb" tone="gold" data-testid="open-briefing-btn" onClick={showHint} aria-pressed={hint} disabled={won}/>
+        </div>
+      </header>
+
+      <section className="deck" aria-label="Ruby’s brain" inert={won}>
+        {!hint && failed && world.failReason && <button className="outcome" onClick={showHint}>
+          {world.failReason === 'timeout' && world.tick < level.maxTicks ? 'Stuck!' : failure[world.failReason]}
+          <span>Hint?</span>
+        </button>}
+        <CircuitBoard brain={brain} level={level} canLatch={canLatch} world={world}
+          signals={trail?.[1] ?? world}
+          hint={hint} dismissHint={() => setHint(false)} solved={route.at(-1)?.status === 'won'}
+          onEdit={edit} onPreview={setTrial} onPause={() => setPlaying(false)}
+          playing={playing} onToggle={toggle} onReset={reset}
+          undo={history.length ? undo : undefined} redo={future.length ? redo : undefined}
+          step={step} speed={speed} onSpeed={() => setSpeed(speed === 4 ? 1 : speed * 2)}/>
+      </section>
+      {panel === 'menu' && <Pause level={level} onResume={() => setPanel(null)} onMap={onMap}
+        onRestart={() => edit(starterBrain(level))} onSound={onSound} muted={muted}/>}
+      {panel === 'victory' && <Victory level={level} ticks={world.tick} brain={brain} chapterCleared={chapterCleared}
+        onReplay={reset} onMap={onMap} onNext={onNext}/>}
+    </main>
+  );
+}

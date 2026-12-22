@@ -8,22 +8,11 @@ import {
   CanopyLevelSpec,
   CanopyWorldState,
   DIR_VECTORS,
-  DeckTile,
   Direction,
   HawkPatrol,
 } from './types';
 
-function tileKey(gx: number, gy: number): string {
-  return `${gx},${gy}`;
-}
-
-export function buildDeckMap(level: CanopyLevelSpec): Map<string, DeckTile> {
-  const map = new Map<string, DeckTile>();
-  for (const t of level.deck) {
-    map.set(tileKey(t.gx, t.gy), t);
-  }
-  return map;
-}
+import { compileTerrain, Terrain, Exit } from './terrain';
 
 /**
  * Evaluates a hawk's shadow center in continuous grid space at time `t` (ticks).
@@ -71,54 +60,36 @@ export function isTileUnderHawk(
   return false;
 }
 
-function tileStrength(tile: DeckTile | undefined): number {
-  if (!tile) return 0;
-  if (tile.kind === 'branch' || tile.kind === 'trunk') return 2;
-  if (tile.kind === 'twig_x' || tile.kind === 'twig_y') return 1;
-  return 0; // stump is blocked
-}
+const strength: Record<Exit, number> = { solid: 2, twig: 1, edge: 0, stop: 0 };
 
 export function sampleSensors(
   level: CanopyLevelSpec,
-  deckMap: Map<string, DeckTile>,
+  terrain: Terrain,
   gx: number,
   gy: number,
   dir: Direction,
   tick: number,
 ): Record<string, number> {
-  const fwd = DIR_VECTORS[dir];
-  const leftDir = ((dir + 3) % 4) as Direction;
-  const rightDir = ((dir + 1) % 4) as Direction;
-  const lVec = DIR_VECTORS[leftDir];
-  const rVec = DIR_VECTORS[rightDir];
-
-  const aheadTile = deckMap.get(tileKey(gx + fwd.dx, gy + fwd.dy));
-  const leftTile = deckMap.get(tileKey(gx + lVec.dx, gy + lVec.dy));
-  const rightTile = deckMap.get(tileKey(gx + rVec.dx, gy + rVec.dy));
-
-  const underHawk = isTileUnderHawk(level, gx, gy, tick);
-  const onBerry = level.berrySigns.some((b) => b.gx === gx && b.gy === gy);
-
+  const pose = { gx, gy };
+  const ahead = terrain.exit(pose, dir);
   return {
-    branchAhead: tileStrength(aheadTile),
-    branchL: tileStrength(leftTile),
-    branchR: tileStrength(rightTile),
-    bumpNose: aheadTile?.kind === 'stump' ? 1 : 0,
-    skyShadow: underHawk ? 1 : 0,
-    berrySign: onBerry ? 1 : 0,
+    branchAhead: strength[ahead],
+    branchL: strength[terrain.exit(pose, ((dir + 3) % 4) as Direction)],
+    branchR: strength[terrain.exit(pose, ((dir + 1) % 4) as Direction)],
+    bumpNose: ahead === 'stop' ? 1 : 0,
+    skyShadow: isTileUnderHawk(level, gx, gy, tick) ? 1 : 0,
+    berrySign: level.berrySigns.some(b => b.gx === gx && b.gy === gy) ? 1 : 0,
   };
 }
 
-export function createInitialWorldState(level: CanopyLevelSpec): CanopyWorldState {
-  const deckMap = buildDeckMap(level);
+export function createInitialWorldState(level: CanopyLevelSpec, terrain = compileTerrain(level)): CanopyWorldState {
   const { gx, gy, dir } = level.start;
-  const sensors = sampleSensors(level, deckMap, gx, gy, dir, 0);
+  const sensors = sampleSensors(level, terrain, gx, gy, dir, 0);
 
   return {
     tick: 0,
     status: 'ready',
     failReason: null,
-    statusMessage: null,
     ladybug: {
       gx,
       gy,
@@ -143,18 +114,18 @@ export function stepCanopyWorld(
   brain: BrainGraph,
   world: CanopyWorldState,
   brainState: BrainRuntimeState,
+  terrain = compileTerrain(level),
 ): { nextWorld: CanopyWorldState; nextBrainState: BrainRuntimeState } {
   if (world.status === 'won' || world.status === 'failed') {
     return { nextWorld: world, nextBrainState: brainState };
   }
 
-  const deckMap = buildDeckMap(level);
   const curGx = world.ladybug.gx;
   const curGy = world.ladybug.gy;
   const curDir = world.ladybug.dir;
 
   // Sample sensors at current pose & tick
-  const sensors = sampleSensors(level, deckMap, curGx, curGy, curDir, world.tick);
+  const sensors = sampleSensors(level, terrain, curGx, curGy, curDir, world.tick);
   const { nextState: nextBrainState, trace } = stepBrain(brain, brainState, sensors);
 
   const walkOn = (trace.outputs.walk ?? 0) >= 1;
@@ -168,7 +139,6 @@ export function stepCanopyWorld(
   let tucked = false;
   let status: CanopyWorldState['status'] = 'running';
   let failReason: CanopyWorldState['failReason'] = null;
-  let statusMessage: string | null = null;
   let snappedTwig: { gx: number; gy: number } | undefined = undefined;
 
   const attemptingAction =
@@ -180,12 +150,9 @@ export function stepCanopyWorld(
       status = 'failed';
       failReason = 'hawk';
       action = 'caught';
-      statusMessage =
-        'Spotted by the hawk! Use a -2 wire from Sky Shadow to freeze while the shadow passes.';
     } else {
       action = 'freeze';
       tucked = true;
-      statusMessage = 'Tucked safely under the hawk shadow!';
     }
   } else if (turnLOn && !turnROn) {
     nextDir = ((curDir + 3) % 4) as Direction;
@@ -197,27 +164,23 @@ export function stepCanopyWorld(
     const vec = DIR_VECTORS[curDir];
     const targetGx = curGx + vec.dx;
     const targetGy = curGy + vec.dy;
-    const targetTile = deckMap.get(tileKey(targetGx, targetGy));
+    const exit = terrain.exit(world.ladybug, curDir);
 
-    if (!targetTile) {
+    if (exit === 'edge') {
       nextGx = targetGx;
       nextGy = targetGy;
       action = 'fall';
       status = 'failed';
       failReason = 'fall';
-      statusMessage = 'Whoops! Stepped off the branch into open sky.';
-    } else if (targetTile.kind === 'stump') {
+    } else if (exit === 'stop') {
       action = 'bonk';
-      statusMessage = 'Bonk! Mossy oak stump blocking the path ahead.';
-    } else if (targetTile.kind === 'twig_x' || targetTile.kind === 'twig_y') {
+    } else if (exit === 'twig') {
       nextGx = targetGx;
       nextGy = targetGy;
       action = 'fall';
       status = 'failed';
       failReason = 'twig';
       snappedTwig = { gx: targetGx, gy: targetGy };
-      statusMessage =
-        'Snap! That flimsy twig (1) broke! Use a Neuron (Threshold ≥ 2) to stay on sturdy oak (2).';
     } else {
       nextGx = targetGx;
       nextGy = targetGy;
@@ -239,11 +202,8 @@ export function stepCanopyWorld(
   const eatenAphidIds = Array.from(eatenSet);
 
   const nextTick = world.tick + 1;
-  const nextSensors = sampleSensors(level, deckMap, nextGx, nextGy, nextDir, nextTick);
+  const nextSensors = sampleSensors(level, terrain, nextGx, nextGy, nextDir, nextTick);
   const berryTriggered = nextSensors.berrySign === 1 && !sensors.berrySign;
-  if (berryTriggered && status !== 'failed') {
-    statusMessage = 'Ruby Berry Sign spotted! Hold that memory across the bridge!';
-  }
 
   // Win & settle evaluation
   let settleCount = world.settleCount;
@@ -252,18 +212,15 @@ export function stepCanopyWorld(
     if (allEaten) {
       if (level.settleTicksAfterWin <= 0) {
         status = 'won';
-        statusMessage = 'All aphids munched! Canopy cleared!';
       } else {
         settleCount += 1;
         if (settleCount >= level.settleTicksAfterWin) {
           status = 'won';
-          statusMessage = 'All aphids munched and safely perched!';
         }
       }
     } else if (nextTick >= level.maxTicks) {
       status = 'failed';
       failReason = 'timeout';
-      statusMessage = `Ran out of time (${level.maxTicks} ticks) with ${level.aphids.length - eatenAphidIds.length} aphid(s) left.`;
     }
   }
 
@@ -271,7 +228,6 @@ export function stepCanopyWorld(
     tick: nextTick,
     status,
     failReason,
-    statusMessage,
     ladybug: {
       gx: nextGx,
       gy: nextGy,
@@ -299,17 +255,33 @@ export function runCanopySimulation(
   level: CanopyLevelSpec,
   brain: BrainGraph,
 ): { finalWorld: CanopyWorldState; history: CanopyWorldState[] } {
-  let world = createInitialWorldState(level);
+  const terrain = compileTerrain(level);
+  let world = createInitialWorldState(level, terrain);
   let brainState = createBrainState(brain);
   const history: CanopyWorldState[] = [world];
 
   for (let i = 0; i < level.maxTicks + 4; i++) {
     if (world.status === 'won' || world.status === 'failed') break;
-    const res = stepCanopyWorld(level, brain, world, brainState);
+    const res = stepCanopyWorld(level, brain, world, brainState, terrain);
     world = res.nextWorld;
     brainState = res.nextBrainState;
     history.push(world);
   }
 
   return { finalWorld: world, history };
+}
+
+// Skip the unchanging tail of an unsuccessful run. Inspect the whole route
+// first, since a hawk or a feedback loop can keep Ruby still for several beats.
+export function playback(level: CanopyLevelSpec, brain: BrainGraph): CanopyWorldState[] {
+  const { history, finalWorld } = runCanopySimulation(level, brain);
+  if (finalWorld.failReason !== 'timeout') return history;
+  let stop = 3;
+  for (const { tick, ladybug } of history) {
+    if (ladybug.gx !== ladybug.prevGx || ladybug.gy !== ladybug.prevGy || ladybug.dir !== ladybug.prevDir) {
+      stop = tick + 3;
+    }
+  }
+  if (stop >= finalWorld.tick) return history;
+  return [...history.slice(0, stop), { ...history[stop], status: 'failed', failReason: 'timeout' }];
 }

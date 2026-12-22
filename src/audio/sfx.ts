@@ -54,6 +54,18 @@ class CanopySoundEngine {
     this.playTone(780, 0.06, 'sine', 0.05, 960, 0.04);
   }
 
+  tune(index: number) {
+    const pitch = [329.63, 440, 587.33, 783.99][index];
+    this.playTone(pitch, .13, 'sine', .085, pitch * 1.035);
+    this.playTone(pitch * 2, .085, 'sine', .026);
+  }
+
+  giggle() {
+    this.playTone(630, .12, 'sine', .08, 890);
+    this.playTone(840, .14, 'sine', .07, 1070, .12);
+    this.playTone(745, .17, 'triangle', .055, 930, .26);
+  }
+
   click() {
     this.playTone(560, 0.04, 'triangle', 0.05, 480);
   }

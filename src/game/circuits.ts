@@ -1,0 +1,113 @@
+import { BrainGraph, BrainNode, BrainWire, cloneBrain, DiscreteWeight, PaletteBlockKind } from '../engine/types';
+import { CanopyLevelSpec } from './types';
+
+export function wire(fromNode: string, toNode: string, weight: DiscreteWeight = 1, toPort = 'in'): BrainWire {
+  return {
+    id: `${fromNode}>${toNode}:${toPort}`,
+    fromNode, fromPort: 'out', toNode, toPort, weight,
+  };
+}
+
+// Each new puzzle brings forward the parts of the circuit the player already knows.
+// The engine's initialBrain is still the empty board for free play.
+export function starterBrain(level: CanopyLevelSpec): BrainGraph {
+  const graph = cloneBrain(level.initialBrain);
+  const { nodes, wires } = graph;
+  const neuron = (id: string, x: number, y: number, threshold: number) =>
+    nodes.push({ id, x, y, kind: 'neuron', threshold });
+
+  switch (level.index) {
+    case 2:
+      neuron('step', 360, 175, 1);
+      break;
+    case 3:
+      wires.push(wire('in_ahead', 'out_walk'));
+      break;
+    case 4:
+      nodes.push({ id: 'power', kind: 'bias', x: 350, y: 76, biasValue: 1 });
+      break;
+    case 5:
+    case 6:
+      neuron('step', 425, 54, 2);
+      wires.push(wire('in_ahead', 'step'), wire('step', 'out_walk'));
+      if (level.index === 6) {
+        neuron('left', 450, 175, 3);
+        neuron('right', 450, 292, 2);
+        neuron('memory', 273, 283, 1);
+        wires.push(
+          wire('in_shadow', 'out_walk', -2),
+          wire('in_left', 'left'), wire('in_ahead', 'left', -1), wire('left', 'out_turnL'),
+          wire('in_right', 'right'), wire('in_ahead', 'right', -1), wire('right', 'out_turnR'),
+        );
+      }
+      break;
+  }
+  return graph;
+}
+
+export function restoreBrain(level: CanopyLevelSpec, saved?: BrainGraph) {
+  if (!saved || !Array.isArray(saved.nodes) || !Array.isArray(saved.wires)) return starterBrain(level);
+  const graph = cloneBrain(saved);
+  // Refresh labels and discard the legacy pictograms without changing the player's wiring.
+  graph.nodes = [...level.initialBrain.nodes, ...graph.nodes.filter(n => !n.fixed)];
+  return graph;
+}
+
+export function addBlock(graph: BrainGraph, kind: PaletteBlockKind): BrainGraph {
+  const movable = graph.nodes.filter(n => !n.fixed);
+  const spaces = [
+    [360, 175], [425, 54], [425, 290], [260, 56], [260, 290], [240, 175], [480, 175],
+  ];
+  const distance = ([x, y]: number[]) => Math.min(...movable.map(n => Math.hypot(n.x - x, n.y - y)));
+  const [x, y] = spaces.reduce((best, point) => distance(point) > distance(best) ? point : best);
+  let serial = 1;
+  while (graph.nodes.some(n => n.id === `${kind}_${serial}`)) serial++;
+  const node: BrainNode = { id: `${kind}_${serial}`, kind, x, y };
+  if (kind === 'neuron') node.threshold = 2;
+  if (kind === 'bias') node.biasValue = 1;
+  return { ...graph, nodes: [...graph.nodes, node] };
+}
+
+export function removeBlock(graph: BrainGraph, id: string): BrainGraph {
+  return {
+    nodes: graph.nodes.filter(n => n.id !== id || n.fixed),
+    wires: graph.wires.filter(w => w.fromNode !== id && w.toNode !== id),
+  };
+}
+
+export type Part = { kind: 'node' | 'wire'; id: string };
+
+export interface Scale {
+  property: 'weight' | 'threshold' | 'bias';
+  value: number;
+  values: readonly number[];
+}
+
+export function settings(level: CanopyLevelSpec, graph: BrainGraph, part: Part): Scale | undefined {
+  if (part.kind === 'wire') {
+    const link = graph.wires.find(w => w.id === part.id);
+    if (link) return { property: 'weight', value: link.weight, values: level.allowedWeights };
+    return;
+  }
+  const node = graph.nodes.find(n => n.id === part.id);
+  if (node?.kind === 'neuron') {
+    return { property: 'threshold', value: node.threshold ?? 2, values: [1, 2, 3, 4] };
+  }
+  if (node?.kind === 'bias') {
+    return { property: 'bias', value: node.biasValue ?? 1, values: [-2, -1, 1, 2] };
+  }
+}
+
+export function tune(graph: BrainGraph, part: Part, value: number): BrainGraph {
+  if (part.kind === 'wire') {
+    return { ...graph, wires: graph.wires.map(w => w.id === part.id ? { ...w, weight: value as DiscreteWeight } : w) };
+  }
+  return { ...graph, nodes: graph.nodes.map(n => n.id === part.id ?
+    { ...n, [n.kind === 'bias' ? 'biasValue' : 'threshold']: value } : n) };
+}
+
+export function discard(graph: BrainGraph, part: Part) {
+  return part.kind === 'wire'
+    ? { ...graph, wires: graph.wires.filter(w => w.id !== part.id) }
+    : removeBlock(graph, part.id);
+}

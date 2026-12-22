@@ -1,635 +1,170 @@
-import { DIR_VECTORS, Direction } from '../game/types';
-import { dirToScreenAngle, getTopDiamond, gridToIso } from './projection';
+import {
+  CatmullRomCurve3, Material, Object3D, SphereGeometry, TubeGeometry, Vector3,
+} from 'three';
+import { CanopyWorldState, GridPoint } from '../game/types';
+import { expressionMap, wingCases } from './face';
+import { clamp01, footPhase, lerp, movement, smooth } from './motion';
+import { bone, group, oval, paint, part } from './shapes';
 
-export interface Particle {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  life: number;
-  maxLife: number;
-  size: number;
-  color: string;
-  kind: 'sparkle' | 'crumb' | 'leaf';
-}
+const up = new Vector3(0, 1, 0);
+const size = .347;
 
-/**
- * Draws subtle translucent live sensor wedges on the branch deck around the ladybug
- * so players immediately understand what Branch Ahead / L / R / Bump Nose / Berry / Shadow see.
- */
-export function drawSensorCones(
-  ctx: CanvasRenderingContext2D,
-  gx: number,
-  gy: number,
-  dir: Direction,
-  sensors: Record<string, number>,
-  activeSensorKeys: Set<string>,
-  timeSec: number,
-): void {
-  const pulse = 0.5 + 0.5 * Math.sin(timeSec * 4.5);
-
-  const drawTileHighlight = (
-    tx: number,
-    ty: number,
-    strength: number,
-    mode: 'branch' | 'bump',
-  ) => {
-    const pt = gridToIso(tx, ty, 0);
-    const verts = getTopDiamond(pt.x, pt.y, 7);
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(verts[0].x, verts[0].y);
-    for (let i = 1; i < verts.length; i++) ctx.lineTo(verts[i].x, verts[i].y);
-    ctx.closePath();
-
-    if (mode === 'bump') {
-      ctx.fillStyle = `rgba(249, 115, 22, ${0.22 + pulse * 0.14})`;
-      ctx.strokeStyle = 'rgba(234, 88, 12, 0.85)';
-      ctx.lineWidth = 2.2;
-      ctx.fill();
-      ctx.stroke();
-    } else if (strength >= 2) {
-      ctx.fillStyle = `rgba(34, 197, 94, ${0.14 + pulse * 0.08})`;
-      ctx.strokeStyle = 'rgba(22, 163, 74, 0.65)';
-      ctx.lineWidth = 2;
-      ctx.fill();
-      ctx.stroke();
-    } else if (strength === 1) {
-      ctx.fillStyle = `rgba(245, 158, 11, ${0.18 + pulse * 0.1})`;
-      ctx.strokeStyle = 'rgba(217, 119, 6, 0.8)';
-      ctx.setLineDash([5, 4]);
-      ctx.lineWidth = 2;
-      ctx.fill();
-      ctx.stroke();
-    } else {
-      ctx.fillStyle = 'rgba(148, 163, 184, 0.08)';
-      ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
-      ctx.setLineDash([3, 5]);
-      ctx.lineWidth = 1.4;
-      ctx.fill();
-      ctx.stroke();
-    }
-    ctx.restore();
+function feelers(head: Object3D, material: Material, small = false) {
+  const stalks = [-1, 1].map(side => {
+    const root = group(head, .18, .49, .255 * side);
+    const tip = new Vector3(.31, .69, .24 * side);
+    const stem = new CatmullRomCurve3([
+      new Vector3(), new Vector3(.07, .4, .067 * side), new Vector3(.2, .614, .173 * side), tip,
+    ]);
+    part(root, new TubeGeometry(stem, 10, small ? .031 : .044, 7, false), material);
+    oval(root, material, tip.x, tip.y, tip.z, small ? .062 : .119);
+    return root;
+  });
+  return (time: number, tilt: number) => {
+    stalks.forEach((stalk, i) => {
+      stalk.rotation.z = tilt + .083 * Math.sin(3.5 * time + 1.3 * i);
+      stalk.rotation.x = .105 * Math.sin(5.2 * time + 2.5 * i);
+    });
   };
-
-  const fwd = DIR_VECTORS[dir];
-  const leftVec = DIR_VECTORS[((dir + 3) % 4) as Direction];
-  const rightVec = DIR_VECTORS[((dir + 1) % 4) as Direction];
-
-  if (activeSensorKeys.has('branchAhead')) {
-    drawTileHighlight(gx + fwd.dx, gy + fwd.dy, sensors.branchAhead ?? 0, 'branch');
-  }
-  if (activeSensorKeys.has('branchL')) {
-    drawTileHighlight(gx + leftVec.dx, gy + leftVec.dy, sensors.branchL ?? 0, 'branch');
-  }
-  if (activeSensorKeys.has('branchR')) {
-    drawTileHighlight(gx + rightVec.dx, gy + rightVec.dy, sensors.branchR ?? 0, 'branch');
-  }
-  if (activeSensorKeys.has('bumpNose') && (sensors.bumpNose ?? 0) >= 1) {
-    drawTileHighlight(gx + fwd.dx, gy + fwd.dy, 1, 'bump');
-  }
-
-  // Subtle translucent cone radiating from ladybug toward forward tile
-  const origin = gridToIso(gx, gy, 0);
-  const angle = dirToScreenAngle(dir);
-  ctx.save();
-  ctx.translate(origin.x, origin.y - 2);
-  ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.arc(0, 0, 36, angle - 0.38, angle + 0.38);
-  ctx.closePath();
-  const grad = ctx.createRadialGradient(0, 0, 4, 0, 0, 36);
-  const coneColor =
-    (sensors.skyShadow ?? 0) >= 1
-      ? 'rgba(139, 92, 246, 0.28)'
-      : (sensors.bumpNose ?? 0) >= 1
-        ? 'rgba(249, 115, 22, 0.26)'
-        : (sensors.branchAhead ?? 2) >= 2
-          ? 'rgba(34, 197, 94, 0.22)'
-          : 'rgba(245, 158, 11, 0.25)';
-  grad.addColorStop(0, coneColor);
-  grad.addColorStop(1, 'rgba(255,255,255,0)');
-  ctx.fillStyle = grad;
-  ctx.fill();
-  ctx.restore();
-
-  // Berry Sign glowing halo when standing on berry sign
-  if (activeSensorKeys.has('berrySign') && (sensors.berrySign ?? 0) >= 1) {
-    ctx.save();
-    ctx.translate(origin.x, origin.y);
-    ctx.scale(1, 0.58);
-    ctx.beginPath();
-    ctx.arc(0, 0, 34 + pulse * 6, 0, Math.PI * 2);
-    ctx.strokeStyle = `rgba(225, 29, 72, ${0.55 + pulse * 0.3})`;
-    ctx.lineWidth = 3.5;
-    ctx.stroke();
-    ctx.restore();
-  }
 }
 
-/**
- * Draws an adorable glossy pear-green Aphid bobbing gently on the branch.
- */
-export function drawAphid(
-  ctx: CanvasRenderingContext2D,
-  screenX: number,
-  screenY: number,
-  timeSec: number,
-  phaseSeed: number,
-): void {
-  const bob = Math.sin(timeSec * 3.8 + phaseSeed) * 2.2;
-  const wiggle = Math.sin(timeSec * 6.5 + phaseSeed * 2) * 0.14;
+type HeightAt = (x: number, z: number) => number | undefined;
 
-  ctx.save();
-  ctx.translate(screenX, screenY - 6 + bob);
+function legs(root: Object3D, material: Material, heightAt: HeightAt) {
+  const joints = Array.from({ length: 6 }, (_, index) => {
+    const row = index % 3, side = index < 3 ? -1 : 1;
+    return {
+      row, side, tripod: index % 2, thigh: bone(root, material, .031), shin: bone(root, material, .038),
+      foot: oval(root, material, 0, 0, 0, .058, .036, .046, 10),
+      base: new Vector3(.215 - row * .219, .19, side * .145),
+      rest: new Vector3(.305 - row * .312, .036, side * (row === 1 ? .329 : .254)),
+    };
+  });
 
-  // Soft contact shadow
-  ctx.fillStyle = 'rgba(30, 52, 24, 0.26)';
-  ctx.beginPath();
-  ctx.ellipse(0, 7 - bob * 0.4, 12, 6.5, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Tiny pale legs
-  ctx.strokeStyle = '#5c9c24';
-  ctx.lineWidth = 1.8;
-  ctx.lineCap = 'round';
-  for (const side of [-1, 1]) {
-    for (const lx of [-5, 0, 5]) {
-      ctx.beginPath();
-      ctx.moveTo(lx, 2);
-      ctx.lineTo(lx + side * 3, 6.5);
-      ctx.stroke();
-    }
-  }
-
-  // Plump glowing pear-green translucent body
-  const bodyGrad = ctx.createRadialGradient(-4, -8, 2, 0, -3, 14);
-  bodyGrad.addColorStop(0, '#f3ff9e');
-  bodyGrad.addColorStop(0.5, '#a8e838');
-  bodyGrad.addColorStop(1, '#5ca818');
-  ctx.fillStyle = bodyGrad;
-  ctx.strokeStyle = '#3f7610';
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  ctx.ellipse(0, -3, 11.5, 9.2, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-
-  // Glossy dewdrop highlight
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
-  ctx.beginPath();
-  ctx.ellipse(-4, -7.5, 4.2, 2.3, -0.35, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Cute antennae wiggling
-  ctx.strokeStyle = '#7ac924';
-  ctx.lineWidth = 1.6;
-  ctx.beginPath();
-  ctx.moveTo(4, -9);
-  ctx.quadraticCurveTo(9, -17, 11 + wiggle * 10, -15);
-  ctx.moveTo(-1, -10);
-  ctx.quadraticCurveTo(2, -18, 5 - wiggle * 8, -17);
-  ctx.stroke();
-
-  // Antennae glowing tips
-  ctx.fillStyle = '#f8ffad';
-  ctx.beginPath();
-  ctx.arc(11 + wiggle * 10, -15, 2, 0, Math.PI * 2);
-  ctx.arc(5 - wiggle * 8, -17, 2, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Expressive little eyes
-  ctx.fillStyle = '#1f2d12';
-  ctx.beginPath();
-  ctx.arc(5.5, -3.5, 1.8, 0, Math.PI * 2);
-  ctx.arc(9.2, -2.6, 1.5, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#ffffff';
-  ctx.beginPath();
-  ctx.arc(5.9, -4.1, 0.65, 0, Math.PI * 2);
-  ctx.arc(9.5, -3.1, 0.55, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.restore();
-}
-
-/**
- * Draws our expressive, articulated 2.5D Ladybug hero!
- */
-export function drawLadybug(
-  ctx: CanvasRenderingContext2D,
-  screenX: number,
-  screenY: number,
-  dirFloat: number,
-  action: 'idle' | 'walk' | 'turnL' | 'turnR' | 'bonk' | 'freeze' | 'fall' | 'caught',
-  tucked: boolean,
-  stepAlpha: number,
-  timeSec: number,
-  celebrating: boolean,
-): void {
-  const angle = dirToScreenAngle(dirFloat);
-  const cosA = Math.cos(angle);
-  const sinA = Math.sin(angle);
-
-  // Compute kinetic animation offsets
-  let liftY = 0;
-  let wobbleRot = 0;
-  let scaleX = 1;
-  let scaleY = 1;
-  let fallDrop = 0;
-
-  if (action === 'walk') {
-    liftY = Math.abs(Math.sin(stepAlpha * Math.PI * 2)) * 3.2;
-    wobbleRot = Math.sin(stepAlpha * Math.PI * 2) * 0.06;
-  } else if (action === 'turnL' || action === 'turnR') {
-    liftY = Math.sin(stepAlpha * Math.PI) * 3.5;
-  } else if (action === 'bonk') {
-    const recoil = Math.sin(stepAlpha * Math.PI);
-    liftY = recoil * 2;
-    scaleX = 1 - recoil * 0.12;
-    scaleY = 1 + recoil * 0.1;
-  } else if (action === 'fall') {
-    fallDrop = stepAlpha * stepAlpha * 115;
-    wobbleRot = stepAlpha * 3.8;
-  } else if (action === 'caught') {
-    liftY = Math.sin(stepAlpha * Math.PI) * 14;
-    wobbleRot = Math.sin(stepAlpha * Math.PI * 4) * 0.18;
-  } else if (celebrating) {
-    liftY = Math.abs(Math.sin(timeSec * 7.5)) * 7.5;
-  } else {
-    // Gentle breathing idle
-    scaleY = 1 + Math.sin(timeSec * 3.2) * 0.025;
-  }
-
-  if (tucked) {
-    scaleX = 1.08;
-    scaleY = 0.84;
-    liftY = -2;
-  }
-
-  ctx.save();
-  ctx.translate(screenX, screenY - 6 + fallDrop);
-
-  // Ground contact shadow (fades out when falling)
-  if (action !== 'fall' || stepAlpha < 0.35) {
-    const shadowAlpha = action === 'fall' ? (1 - stepAlpha * 2.5) * 0.3 : 0.34;
-    ctx.fillStyle = `rgba(38, 26, 16, ${Math.max(0, shadowAlpha)})`;
-    ctx.beginPath();
-    ctx.ellipse(0, 6, tucked ? 21 : 19, tucked ? 11.5 : 10, 0, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // Stealth emerald shield shimmer when safely frozen under hawk shadow
-  if (tucked) {
-    const p = 0.5 + 0.5 * Math.sin(timeSec * 6);
-    ctx.save();
-    ctx.scale(1, 0.58);
-    ctx.beginPath();
-    ctx.arc(0, 4, 27 + p * 3, 0, Math.PI * 2);
-    ctx.strokeStyle = `rgba(52, 211, 153, ${0.65 + p * 0.25})`;
-    ctx.lineWidth = 3;
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  ctx.translate(0, -liftY);
-  ctx.rotate(wobbleRot);
-  ctx.scale(scaleX, scaleY);
-
-  // Articulated 6 scurrying legs
-  if (!tucked) {
-    const legSwing =
-      action === 'walk'
-        ? Math.sin(stepAlpha * Math.PI * 4) * 4.5
-        : action === 'turnL' || action === 'turnR'
-          ? Math.sin(stepAlpha * Math.PI * 3) * 3.5
-          : Math.sin(timeSec * 2) * 0.6;
-
-    ctx.strokeStyle = '#231c1a';
-    ctx.lineWidth = 2.6;
-    ctx.lineCap = 'round';
-    const perpX = -sinA;
-    const perpY = cosA * 0.62;
-
-    for (let i = -1; i <= 1; i++) {
-      for (const side of [-1, 1]) {
-        const phase = (i + (side > 0 ? 1 : 0)) % 2 === 0 ? legSwing : -legSwing;
-        const bx = cosA * (i * 8) + perpX * (side * 10);
-        const by = sinA * (i * 5) + perpY * (side * 8) + 2;
-        const fx = bx + perpX * (side * 8) + cosA * phase;
-        const fy = by + perpY * (side * 6) + 3.5 + sinA * phase * 0.4;
-        ctx.beginPath();
-        ctx.moveTo(bx, by);
-        ctx.lineTo(fx, fy);
-        ctx.stroke();
+  return (world: CanopyWorldState, motion: ReturnType<typeof movement>, crouch: number,
+    cheer: number, step: boolean) => {
+    const { ladybug: bug } = world;
+    const { x, z, stride, heading, turn, rotation, startHeading, destination, drop } = motion;
+    for (const leg of joints) {
+      const { lift, travel } = step ? footPhase(stride, leg.tripod, turn ? 4 : 6) : { lift: 0, travel: 1 };
+      const angle = startHeading + travel * rotation;
+      const foot = leg.foot.position.copy(leg.rest).applyAxisAngle(up, angle);
+      foot.x += lerp(bug.prevGx, destination.gx, travel) - x;
+      foot.z += lerp(bug.prevGy, destination.gy, travel) - z;
+      const height = drop ? undefined : heightAt(foot.x + x, foot.z + z);
+      if (height !== undefined) foot.y += height - root.position.y;
+      foot.applyAxisAngle(up, -heading);
+      foot.y += lift * .084 + (leg.row === 0 ? cheer * .22 : 0);
+      foot.z *= 1 - crouch * .15;
+      if (world.snappedTwig) {
+        // Close each foot around the twig when it leaves the wide surface.
+        // Use its own travel so a planted foot stays pinned.
+        const grip = smooth((travel + leg.rest.x - .29) / .25);
+        foot.z = lerp(foot.z, leg.side * .051, grip);
+        foot.x -= grip * Math.max(0, leg.rest.x - .18);
+        foot.y -= grip * (foot.x * Math.sin(motion.breakAngle) + .015);
       }
-    }
-  }
-
-  // Head position (ahead along facing vector)
-  const headX = cosA * 15;
-  const headY = sinA * 8.5 - 3;
-  const drawHeadBehind = sinA < -0.15;
-
-  const drawHead = () => {
-    ctx.save();
-    ctx.translate(headX, headY);
-
-    // Glossy dark head sphere
-    const hGrad = ctx.createRadialGradient(-2, -3, 1, 0, 0, 10);
-    hGrad.addColorStop(0, '#4c4648');
-    hGrad.addColorStop(0.55, '#262124');
-    hGrad.addColorStop(1, '#120f11');
-    ctx.fillStyle = hGrad;
-    ctx.beginPath();
-    ctx.arc(0, 0, 9.2, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Cute bobbing antennae
-    const antBob = Math.sin(timeSec * 5.2) * 1.4;
-    ctx.strokeStyle = '#231c1a';
-    ctx.lineWidth = 1.9;
-    ctx.lineCap = 'round';
-    const aBaseX = cosA * 4;
-    const aBaseY = sinA * 2 - 4;
-    const sideX = -sinA * 4.5;
-    const sideY = cosA * 2.4;
-
-    for (const s of [-1, 1]) {
-      const tipX = aBaseX + cosA * 8 + sideX * s * 1.3;
-      const tipY = aBaseY + sinA * 4 - 6 + antBob * s + sideY * s;
-      ctx.beginPath();
-      ctx.moveTo(aBaseX + sideX * s * 0.4, aBaseY);
-      ctx.quadraticCurveTo(aBaseX + cosA * 5 + sideX * s, aBaseY - 6, tipX, tipY);
-      ctx.stroke();
-      ctx.fillStyle = '#262124';
-      ctx.beginPath();
-      ctx.arc(tipX, tipY, 2.0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // Expressive eyes (periodic blink!)
-    const blinking = Math.sin(timeSec * 1.4) > 0.965 && action === 'idle';
-    const eyeCenterX = cosA * 5.2;
-    const eyeCenterY = sinA * 2.6 - 0.5;
-    const eyeSepX = -sinA * 3.8;
-    const eyeSepY = cosA * 2.0;
-
-    for (const s of [-1, 1]) {
-      const ex = eyeCenterX + eyeSepX * s;
-      const ey = eyeCenterY + eyeSepY * s;
-      if (blinking) {
-        ctx.strokeStyle = '#f8fafc';
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.moveTo(ex - 2, ey);
-        ctx.lineTo(ex + 2, ey);
-        ctx.stroke();
-      } else {
-        const eyeR = action === 'caught' || action === 'fall' ? 3.5 : 2.9;
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.arc(ex, ey, eyeR, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = '#181416';
-        ctx.beginPath();
-        ctx.arc(ex + cosA * 0.9, ey + sinA * 0.6, eyeR * 0.55, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.arc(ex + cosA * 0.4 - 0.6, ey - 0.9, 0.85, 0, Math.PI * 2);
-        ctx.fill();
+      if (drop) {
+        foot.lerp(leg.rest, smooth(drop * 3));
+        foot.y += .07 * Math.sin(drop * 14 + leg.row);
+        foot.z *= 1 + drop * .23;
       }
+      const joint = leg.base.clone();
+      joint.y -= crouch * .074;
+      const knee = joint.clone().lerp(foot, .56);
+      knee.y += .053 + lift * .035;
+      knee.z += leg.side * .041;
+      leg.thigh(joint, knee);
+      leg.shin(knee, foot);
     }
-
-    ctx.restore();
   };
+}
 
-  if (drawHeadBehind) drawHead();
+export function ladybug(parent: Object3D, heightAt: HeightAt) {
+  const root = group(parent);
+  const shell = group(root);
+  shell.scale.setScalar(size);
+  const navy = paint(0x281e34, .39);
+  const black = paint(0x251829, .32);
+  const gait = legs(root, navy, heightAt);
+  oval(shell, navy, -.075, .576, 0, 1.083, .335, .91, 24);
+  const dome = part(shell, new SphereGeometry(1, 48, 26, 0, 2 * Math.PI, 0, 1.675), wingCases(), -.275, .71, 0);
+  dome.scale.set(1.06, 1.105, 1.017);
+  const head = group(shell, .68, .873, 0);
+  const face = expressionMap();
+  oval(head, face.material, 0, 0, 0, .685, .748, .82, 40);
+  const antennae = feelers(head, black);
 
-  // Domed glossy crimson carapace!
-  ctx.save();
-  ctx.translate(-cosA * 2, -sinA * 1 - 8);
+  return (world: CanopyWorldState, elapsed: number, tickMs: number, time: number, still: boolean, yaw: number, elevation: number) => {
+    const bug = world.ladybug;
+    const m = movement(world, elapsed, tickMs);
+    const { x, y, z, heading, t, turn, bonk, drop } = m;
+    const walking = bug.action === 'walk' || bug.action === 'fall';
+    const alive = world.status !== 'failed';
+    const caught = bug.action === 'caught';
+    const tuck = bug.tucked ? smooth(t * 5) : 0;
+    const eating = world.ateAphidThisTick;
+    const bite = eating ? smooth((t - .28) * 3) * smooth((1 - t) * 3) : 0;
+    const cheer = world.status === 'won' ? smooth((elapsed - (walking ? tickMs * .68 : 0)) / 165) : 0;
+    const blink = !still && alive && (time % 4.7 < .116 || time % 7.4 < .09);
+    const startle = caught || (bug.action === 'fall' && t > .24);
+    const look = !still && alive && !walking && !turn ? Math.sin(time * 1.82) : 0;
 
-  // Dark underside rim
-  ctx.fillStyle = '#291716';
-  ctx.beginPath();
-  ctx.ellipse(0, 7, 17.5, 11, 0, 0, Math.PI * 2);
-  ctx.fill();
+    root.visible = drop < 1;
+    const lip = world.failReason === 'fall' ? heightAt(x, z) ?? -.27 : 0;
+    root.position.set(x, y + lip, z);
+    root.rotation.y = heading;
+    shell.position.set(bonk * .041, -.028 - .067 * tuck - .026 * bite + .035 * cheer, 0);
+    shell.rotation.z = -.073 * bite - .14 * bonk - .91 * smooth(drop * 2) + .12 * cheer - Math.min(.084, m.breakAngle);
+    shell.rotation.x = turn * -.11 * Math.sin(t * Math.PI);
+    head.position.set(.68 - tuck * .255, .875 - .092 * bite - .077 * tuck + .04 * cheer, 0);
+    const viewer = yaw - Math.PI / 2 - heading;
+    const glance = Math.sin(viewer) * smooth(Math.cos(viewer) * 2.4);
+    head.rotation.order = 'YXZ';
+    head.rotation.y = glance * (.55 - bite * .3) - .058 * look + .28 * turn * Math.sin(t * Math.PI);
+    head.rotation.z = .15 + .5 * elevation + .126 * Number(startle) + .21 * cheer - .16 * bite + .028 * look;
+    const expression = cheer > .25 ? 'grin' : tuck ? 'hide' : startle ? 'surprise' :
+      bonk > .25 ? 'brace' : eating && t > .36 ? t < .72 ? 'bite' : 'chew' : blink ? 'blink' : 'look';
+    face.set(expression);
+    antennae(time, tuck * 1.65 - bonk * .55 + (startle ? .32 : 0) - bite * .3);
+    gait(world, m, tuck, cheer, walking || !!turn);
+    return m;
+  };
+}
 
-  // Plump glossy red shell dome
-  const shellGrad = ctx.createRadialGradient(-6, -8, 2, 0, 0, 21);
-  shellGrad.addColorStop(0, '#ff6b57');
-  shellGrad.addColorStop(0.38, '#ef2d25');
-  shellGrad.addColorStop(0.82, '#c5161c');
-  shellGrad.addColorStop(1, '#7d0d14');
-
-  ctx.fillStyle = shellGrad;
-  ctx.strokeStyle = '#4e0d10';
-  ctx.lineWidth = 1.6;
-  ctx.beginPath();
-  ctx.ellipse(0, 0, 17.5, 14.5, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-
-  // Center wing-case seam oriented along heading
-  ctx.strokeStyle = 'rgba(42, 12, 14, 0.72)';
-  ctx.lineWidth = 1.6;
-  ctx.beginPath();
-  ctx.moveTo(-cosA * 14, -sinA * 8);
-  ctx.quadraticCurveTo(0, -5, cosA * 12, sinA * 6);
-  ctx.stroke();
-
-  // 7 iconic black ladybug spots placed in local carapace coordinates
-  const sideX = -sinA;
-  const sideY = cosA * 0.65;
-  const spotCoords: [number, number, number][] = [
-    [0, 0, 3.2], // center scutellum spot
-    [6, 7.5, 3.0],
-    [6, -7.5, 3.0],
-    [-2, 10.5, 3.1],
-    [-2, -10.5, 3.1],
-    [-9.5, 5.5, 2.7],
-    [-9.5, -5.5, 2.7],
-  ];
-  ctx.fillStyle = '#1f181a';
-  for (const [fwdOff, sideOff, r] of spotCoords) {
-    const sx = cosA * fwdOff * 0.9 + sideX * sideOff;
-    const sy = sinA * fwdOff * 0.55 + sideY * sideOff - 2;
-    if (sx * sx / 280 + sy * sy / 190 < 0.92) {
-      ctx.beginPath();
-      ctx.ellipse(sx, sy, r, r * 0.82, angle * 0.3, 0, Math.PI * 2);
-      ctx.fill();
+export function aphid(parent: Object3D, p: GridPoint, index: number) {
+  const root = group(parent, p.gx, 0, p.gy);
+  root.scale.setScalar(.211);
+  const lime = paint(0xb7ed16, .315);
+  const gold = paint(0xf2af16);
+  const face = expressionMap(true);
+  const body = group(root, 0, .571, 0);
+  for (let i = 0; i < 4; i++) {
+    const r = .647 - .092 * i;
+    oval(body, lime, .125 - i * .327, .1 + i * .044, 0, .49, r, r, 20);
+  }
+  const head = group(body, .727, .125, 0);
+  oval(head, face.material, 0, 0, 0, .555, .614, .645, 24);
+  const antennae = feelers(head, gold, true);
+  for (const sign of [-1, 1]) {
+    for (let i = 0; i < 3; i++) {
+      const leg = oval(root, gold, .591 - .585 * i, .235, sign * .4, .124, .27, .11, 10);
+      leg.rotation.x = -sign * .4;
     }
   }
-
-  // Ceramic toy specular gleam highlight
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
-  ctx.beginPath();
-  ctx.ellipse(-5.5, -7.5, 6.2, 3.1, -0.45, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
-  ctx.beginPath();
-  ctx.arc(3.5, -9, 2, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.restore();
-
-  if (!drawHeadBehind) drawHead();
-
-  ctx.restore();
-}
-
-/**
- * Draws the dark sweeping Hawk shadow on the canopy branch deck (Layer 2).
- */
-export function drawHawkShadow(
-  ctx: CanvasRenderingContext2D,
-  screenX: number,
-  screenY: number,
-  headingAngle: number,
-  timeSec: number,
-): void {
-  const flap = 0.92 + 0.1 * Math.sin(timeSec * 6.5);
-
-  ctx.save();
-  ctx.translate(screenX, screenY);
-
-  // Subtle dashed danger perimeter on ground so shadow radius is crystal-clear
-  ctx.save();
-  ctx.scale(1, 0.58);
-  ctx.beginPath();
-  ctx.arc(0, 0, 74, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(30, 27, 56, 0.13)';
-  ctx.fill();
-  ctx.setLineDash([7, 6]);
-  ctx.strokeStyle = 'rgba(76, 29, 149, 0.36)';
-  ctx.lineWidth = 2;
-  ctx.stroke();
-  ctx.restore();
-
-  // Sleek wide-winged raptor silhouette shadow
-  ctx.rotate(headingAngle);
-  ctx.scale(1, flap);
-  ctx.fillStyle = 'rgba(22, 24, 48, 0.36)';
-  ctx.beginPath();
-  // Head & hooked beak (+x forward)
-  ctx.moveTo(30, 0);
-  ctx.quadraticCurveTo(22, 5, 13, 6);
-  // Sweeping right wing (arched forward edge, wide feathered tip, scalloped trailing edge)
-  ctx.quadraticCurveTo(15, 28, 4, 58);
-  ctx.lineTo(-4, 55);
-  ctx.lineTo(-2, 48);
-  ctx.lineTo(-9, 44);
-  ctx.quadraticCurveTo(-13, 24, -14, 7);
-  // Fanned tail feathers
-  ctx.lineTo(-34, 15);
-  ctx.quadraticCurveTo(-40, 0, -34, -15);
-  ctx.lineTo(-14, -7);
-  // Sweeping left wing (mirrored)
-  ctx.quadraticCurveTo(-13, -24, -9, -44);
-  ctx.lineTo(-2, -48);
-  ctx.lineTo(-4, -55);
-  ctx.lineTo(4, -58);
-  ctx.quadraticCurveTo(15, -28, 13, -6);
-  ctx.quadraticCurveTo(22, -5, 30, 0);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.restore();
-}
-
-/**
- * Draws the stylized soaring Hawk high above the canopy in parallax (Layer 4).
- */
-export function drawSoaringHawk(
-  ctx: CanvasRenderingContext2D,
-  shadowX: number,
-  shadowY: number,
-  headingAngle: number,
-  timeSec: number,
-): void {
-  const flap = Math.sin(timeSec * 6.5);
-  // Sun shines from top-left, so hawk glides cleanly up-left of its ground shadow inside frame!
-  const x = shadowX - 36;
-  const y = shadowY - 76 + flap * 5;
-
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(headingAngle);
-
-  const wingSpan = 52 + flap * 6;
-
-  // Fanned chestnut tail feathers with dark band
-  ctx.fillStyle = '#9a4c26';
-  ctx.strokeStyle = '#5c2a12';
-  ctx.lineWidth = 1.6;
-  ctx.beginPath();
-  ctx.moveTo(-12, 0);
-  ctx.lineTo(-32, -13);
-  ctx.quadraticCurveTo(-37, 0, -32, 13);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
-  // Broad arched raptor wings with distinct primary feather tips
-  const wingGrad = ctx.createLinearGradient(-15, -wingSpan, 15, wingSpan);
-  wingGrad.addColorStop(0, '#693116');
-  wingGrad.addColorStop(0.5, '#c06d38');
-  wingGrad.addColorStop(1, '#693116');
-  ctx.fillStyle = wingGrad;
-  ctx.beginPath();
-  ctx.moveTo(14, 0);
-  // Right wing
-  ctx.quadraticCurveTo(16, wingSpan * 0.52, 4, wingSpan);
-  ctx.lineTo(-3, wingSpan * 0.94);
-  ctx.lineTo(-1, wingSpan * 0.82);
-  ctx.lineTo(-8, wingSpan * 0.76);
-  ctx.quadraticCurveTo(-13, wingSpan * 0.36, -14, 8);
-  ctx.lineTo(-14, -8);
-  // Left wing
-  ctx.quadraticCurveTo(-13, -wingSpan * 0.36, -8, -wingSpan * 0.76);
-  ctx.lineTo(-1, -wingSpan * 0.82);
-  ctx.lineTo(-3, -wingSpan * 0.94);
-  ctx.lineTo(4, -wingSpan);
-  ctx.quadraticCurveTo(16, -wingSpan * 0.52, 14, 0);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
-  // Warm cream belly / torso
-  ctx.fillStyle = '#faecd0';
-  ctx.beginPath();
-  ctx.ellipse(2, 0, 15, 7, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Head & golden hooked beak
-  ctx.fillStyle = '#6c3419';
-  ctx.beginPath();
-  ctx.arc(16, 0, 6.8, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = '#f59e0b';
-  ctx.beginPath();
-  ctx.moveTo(21, -3);
-  ctx.lineTo(31, 0);
-  ctx.lineTo(21, 3);
-  ctx.closePath();
-  ctx.fill();
-
-  // Sharp hawk eyes
-  ctx.fillStyle = '#fef08a';
-  ctx.beginPath();
-  ctx.arc(18, -3.1, 1.7, 0, Math.PI * 2);
-  ctx.arc(18, 3.1, 1.7, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#18181b';
-  ctx.beginPath();
-  ctx.arc(18.6, -3.1, 0.85, 0, Math.PI * 2);
-  ctx.arc(18.6, 3.1, 0.85, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.restore();
+  return (ruby: GridPoint, time: number, hidden: boolean, yaw: number, elevation: number) => {
+    root.visible = !hidden;
+    if (hidden) return;
+    const phase = time + index * .67;
+    const dx = ruby.gx - p.gx, dz = ruby.gy - p.gy;
+    const close = clamp01(1.46 - Math.hypot(dx, dz));
+    // Keep the six contact points planted. Only the head and feelers
+    // pivot when an aphid looks up from feeding.
+    root.rotation.y = yaw - Math.PI / 2 - .99;
+    head.rotation.order = 'YXZ';
+    head.rotation.z = .13 + elevation * .6 + close * .18 + .105 * Math.sin(phase * 2.44);
+    head.rotation.y = .43 + .107 * Math.sin(phase * 1.56);
+    antennae(phase * 1.4, -.22 + close * .32);
+    face.set(phase % 3.78 < .136 ? 'blink' : 'look');
+  };
 }
