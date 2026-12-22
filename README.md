@@ -1,6 +1,6 @@
 # Bug Brain
 
-Wire Ruby’s senses to her feet and help her eat every aphid. **Sunlit Canopy** is a six-level forest puzzle game inspired by Tom Morton’s *Bug Brain* (2000). It runs in a browser with WebGL 2 — **[play it on GitHub Pages](https://heyustudio.github.io/neural-networks-game/)**.
+Wire Ruby’s senses to her feet and help her eat every aphid. **Sunlit Canopy** is a six-level forest puzzle game inspired by Tom Morton’s *Bug Brain* (2000). It runs in a browser with WebGL 2 — **[play it on GitHub Pages](https://heyustudio.github.io/bugbrain/)**.
 
 ## How to play
 
@@ -31,4 +31,4 @@ Ruby’s legs sample the branch mesh. A failed run moves to the last supported p
 
 New canopy layouts need no level-specific path art or camera offsets. The tests exercise generated shapes, all four exits of every playable cell, contact timing, solutions, hints and saved circuits. Later ground-based chapters can reuse the surface and camera code with their own movement rules.
 
-Lilita One and Fredoka licenses are in `public/assets/fonts`. See [issue #2](https://github.com/heyustudio/neural-networks-game/issues/2) for the chapter plan. The transformer prototype remains on `archive/v1-transformer-prototype` and the `v1-transformer-prototype` tag.
+Lilita One and Fredoka licenses are in `public/assets/fonts`. See [issue #2](https://github.com/heyustudio/bugbrain/issues/2) for the chapter plan. The transformer prototype remains on `archive/v1-transformer-prototype` and the `v1-transformer-prototype` tag.

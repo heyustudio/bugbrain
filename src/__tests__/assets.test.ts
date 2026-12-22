@@ -7,11 +7,11 @@ describe('assets & preloader', () => {
     expect(assetUrl('assets/forest/ruby.webp', '/')).toBe('/assets/forest/ruby.webp');
     expect(assetUrl('/assets/forest/ruby.webp', '/')).toBe('/assets/forest/ruby.webp');
     expect(assetUrl('assets/forest/ruby.webp', './')).toBe('./assets/forest/ruby.webp');
-    expect(assetUrl('/assets/forest/ruby.webp', '/neural-networks-game/')).toBe(
-      '/neural-networks-game/assets/forest/ruby.webp',
+    expect(assetUrl('/assets/forest/ruby.webp', '/bugbrain/')).toBe(
+      '/bugbrain/assets/forest/ruby.webp',
     );
-    expect(assetUrl('assets/forest/ruby.webp', '/neural-networks-game')).toBe(
-      '/neural-networks-game/assets/forest/ruby.webp',
+    expect(assetUrl('assets/forest/ruby.webp', '/bugbrain')).toBe(
+      '/bugbrain/assets/forest/ruby.webp',
     );
   });
 
