@@ -60,7 +60,7 @@ export function Lessons({ onClose }: { onClose: () => void }) {
       <div className="lesson">
         <div><img src="/assets/forest/aphid.webp" alt=""/>Help Ruby eat every aphid.</div>
         <div><Icon name="hand"/>Drag between dots, or tap a pair.</div>
-        <div><Sparks value={2}/>Tap a wire or block, then slide to set its sparks.</div>
+        <div><Sparks value={2} slots/>Tap a wire or block, then slide to set its sparks.</div>
         <div><Sparks value={-1} signed/>Pink wires take sparks away.</div>
         <div><Icon name="hand"/>Drag a block to move it. Drag a gold dot to wire it.</div>
         <div><Icon name="play"/>Press play. Drag across the forest to rewind or skip ahead.</div>

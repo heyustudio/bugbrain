@@ -95,18 +95,16 @@ describe('Chapter 1 (Ladybug — Sunlit Canopy) — All 6 Levels', () => {
 
     // Constant Walk without sensing Ahead walks right off the corner edge
     const reckless = cloneBrain(lv.initialBrain);
-    reckless.nodes.push({ id: 'b1', kind: 'bias', biasValue: 1, x: 350, y: 258 });
     reckless.wires.push({
-      id: 'w1', fromNode: 'b1', fromPort: 'out', toNode: 'out_walk', toPort: 'in', weight: 1,
+      id: 'w1', fromNode: 'power', fromPort: 'out', toNode: 'out_walk', toPort: 'in', weight: 1,
     });
     expect(runCanopySimulation(lv, reckless).finalWorld.failReason).toBe('fall');
 
     // Canonical solution: Ahead (+1) -> Walk, Bias (+1) + Ahead (-1) -> Turn R
     const brain = cloneBrain(lv.initialBrain);
-    brain.nodes.push({ id: 'b1', kind: 'bias', biasValue: 1, x: 350, y: 258 });
     brain.wires.push(
       { id: 'w1', fromNode: 'in_ahead', fromPort: 'out', toNode: 'out_walk', toPort: 'in', weight: 1 },
-      { id: 'w2', fromNode: 'b1', fromPort: 'out', toNode: 'out_turnR', toPort: 'in', weight: 1 },
+      { id: 'w2', fromNode: 'power', fromPort: 'out', toNode: 'out_turnR', toPort: 'in', weight: 1 },
       { id: 'w3', fromNode: 'in_ahead', fromPort: 'out', toNode: 'out_turnR', toPort: 'in', weight: -1 },
     );
 

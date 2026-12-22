@@ -8,7 +8,7 @@ import { Sparks } from './Sparks';
 
 export function pieceName(node: BrainNode) {
   if (node.kind === 'neuron') return 'Neuron ' + (node.threshold ?? 2);
-  if (node.kind === 'bias') return 'Constant ' + (node.biasValue ?? 1);
+  if (node.kind === 'bias') return node.label ?? 'Always';
   return node.label ?? node.kind;
 }
 
@@ -51,7 +51,7 @@ export function BoardTools({ level, brain, part, commit, preview, onEdit, onPaus
             {choices.map((value, i) =>
               <span key={value} className={`notch ${index === i ? 'active' : ''} ${target === value ? 'goal' : ''}`}
                 style={{ left: (100 * i / (choices.length - 1)) + '%' }}>
-                <Sparks value={value} signed={scale.property !== 'threshold'}/>
+                <Sparks value={value} signed={scale.property !== 'threshold'} slots={scale.property === 'threshold'}/>
               </span>
             )}
             <span className="thumb"/>

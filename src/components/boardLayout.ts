@@ -21,7 +21,8 @@ const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(n,
 // Saves use the original 720 × 350 board. Lay out the fixed pieces in rows and
 // project the player's placed pieces into the free space between them.
 export function boardLayout({ nodes, wires }: BrainGraph, { width, height }: Size) {
-  const inputs = nodes.filter(n => n.kind === 'input');
+  const isLeftInput = (n: BrainNode) => n.kind === 'input' || (n.kind === 'bias' && !!n.fixed);
+  const inputs = nodes.filter(isLeftInput);
   const outputs = nodes.filter(n => n.kind === 'output');
   const rows = Math.max(inputs.length, outputs.length);
   const large = rows === 1;
@@ -33,7 +34,7 @@ export function boardLayout({ nodes, wires }: BrainGraph, { width, height }: Siz
   const sockets = new Map<string, Socket>();
 
   const pieces = nodes.map((node): Piece => {
-    const sensor = node.kind === 'input';
+    const sensor = isLeftInput(node);
     const group = sensor ? inputs : outputs;
     const growth = node.kind === 'neuron' ? .82 + (node.threshold ?? 2) * .09 : 1;
     const w = node.fixed ? span : diameter * growth;
