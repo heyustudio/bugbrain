@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { boardLayout, nearest, settleBlock } from '../../components/boardLayout';
 import { BrainGraph, cloneBrain } from '../../engine/types';
-import { addBlock, discard, restoreBrain, settings, starterBrain, tune, wire } from '../circuits';
+import { addBlock, discard, restoreBrain, sameBrain, settings, starterBrain, tune, wire } from '../circuits';
 import { nextHint } from '../hints';
 import { CHAPTER_1_LEVELS } from '../levels';
 import { result, stars, totalStars } from '../progress';
@@ -44,8 +44,10 @@ describe('Sunlit Canopy campaign', () => {
   it.each(CHAPTER_1_LEVELS)('$title starts as a puzzle and can earn three stars by gesture', level => {
     const initial = starterBrain(level);
     const untouched = cloneBrain(initial);
+    expect(sameBrain(initial, untouched)).toBe(true);
     expect(runCanopySimulation(level, initial).finalWorld.status).toBe('failed');
     const brain = followHints(level, initial);
+    expect(sameBrain(brain, initial)).toBe(false);
     const { finalWorld } = runCanopySimulation(level, brain);
     expect(finalWorld.status).toBe('won');
     expect(stars(result(level, brain, finalWorld.tick))).toBe(3);
@@ -53,27 +55,30 @@ describe('Sunlit Canopy campaign', () => {
     expect(level.initialBrain.wires).toHaveLength(0);
   });
 
-  it('keeps unfinished saves, updates old sensor labels and guides a replacement neuron', () => {
-    const level = CHAPTER_1_LEVELS[1];
+  it('keeps unfinished saves, drops wires to removed legacy sensors, updates labels and guides completion', () => {
+    const level = CHAPTER_1_LEVELS[3];
     const saved = cloneBrain(level.initialBrain);
     saved.nodes[0].label = 'Branch Ahead';
     saved.nodes[0].icon = 'legacy';
-    saved.wires.push(wire('in_ahead', 'out_walk'));
+    saved.wires.push(wire('in_ahead', 'out_walk'), wire('in_bump', 'out_turnR'));
     const draft = restoreBrain(level, saved);
     expect(draft.nodes[0].label).toBe('Ahead');
     expect(draft.nodes[0].icon).toBeUndefined();
-    expect(draft.wires).toEqual(saved.wires);
+    expect(draft.wires).toEqual([wire('in_ahead', 'out_walk')]);
     const solved = followHints(level, draft);
     expect(runCanopySimulation(level, solved).finalWorld.status).toBe('won');
     expect(saved.nodes[0].label).toBe('Branch Ahead');
   });
 
-  it('can substitute the unlocked latch for the feedback neuron', () => {
+  it('drops removed legacy latch nodes and their wires when restoring old saves', () => {
     const level = CHAPTER_1_LEVELS[5];
-    const starter = discard(starterBrain(level), { kind: 'node', id: 'memory' });
-    const solved = followHints(level, addBlock(starter, 'latch'));
-    expect(solved.wires.some(w => w.toPort === 'set')).toBe(true);
-    expect(solved.wires.some(w => w.fromNode === w.toNode)).toBe(false);
+    const legacy = cloneBrain(starterBrain(level));
+    legacy.nodes.push({ id: 'legacy_latch', kind: 'latch' as never, x: 273, y: 288 });
+    legacy.wires.push(wire('in_berry', 'legacy_latch', 1, 'set'), wire('legacy_latch', 'left'));
+    const restored = restoreBrain(level, legacy);
+    expect(restored.nodes.some(n => n.id === 'legacy_latch')).toBe(false);
+    expect(restored.wires.some(w => w.fromNode === 'legacy_latch' || w.toNode === 'legacy_latch')).toBe(false);
+    const solved = followHints(level, restored);
     expect(runCanopySimulation(level, solved).finalWorld.status).toBe('won');
   });
 
@@ -98,10 +103,10 @@ describe('Sunlit Canopy campaign', () => {
       const memory = stack.nodes.find(n => n.id === 'memory')!;
       added.x = memory.x;
       added.y = memory.y;
-      const result = settleBlock(stack, added.id, size)!;
-      expect(result.wires).toEqual(initial.wires);
-      expect(result.nodes.slice(0, -1)).toEqual(initial.nodes);
-      const { pieces, stud } = boardLayout(result, size);
+      const placedGraph = settleBlock(stack, added.id, size)!;
+      expect(placedGraph.wires).toEqual(initial.wires);
+      expect(placedGraph.nodes.slice(0, -1)).toEqual(initial.nodes);
+      const { pieces, stud } = boardLayout(placedGraph, size);
       const placed = pieces.at(-1)!;
       for (const other of pieces.slice(0, -1)) {
         expect(Math.abs(placed.x - other.x) > (placed.width + other.width) / 2 + stud ||
@@ -124,7 +129,6 @@ describe('Sunlit Canopy campaign', () => {
   it('skips a dead end without skipping a valid pause under a hawk', () => {
     const turn = CHAPTER_1_LEVELS[3];
     const stuck = starterBrain(turn);
-    stuck.wires.push(wire('power', 'out_walk'));
     const steps = playback(turn, stuck);
     expect(steps.at(-1)?.tick).toBeLessThan(turn.maxTicks);
     expect(steps.at(-1)?.failReason).toBe('timeout');

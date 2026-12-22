@@ -15,7 +15,6 @@ import '../styles/board.css';
 interface BoardProps {
   brain: BrainGraph;
   level: CanopyLevelSpec;
-  canLatch: boolean;
   world: CanopyWorldState;
   signals: CanopyWorldState;
   onEdit: (brain: BrainGraph) => void;
@@ -28,7 +27,7 @@ interface BoardProps {
   onToggle: () => void;
   onReset: () => void;
   undo?: () => void;
-  redo?: () => void;
+  resetBoard?: () => void;
   step: () => void;
   speed: number;
   onSpeed: () => void;
@@ -120,9 +119,7 @@ function Tile({ piece, editor, world, simple }: {
   return (
     <div style={style} className={`block ${node.kind} ${lit ? 'lit' : ''} ${chosen ? 'chosen' : ''}`}>
       <button className="core" aria-label={label} {...handlers({ kind: 'node', id: node.id })} data-testid={`node-${node.id}`}>
-        {node.kind === 'neuron' ? <Sparks value={node.threshold ?? 2}/> : node.kind === 'bias'
-          ? <Sparks value={node.biasValue ?? 1} signed/>
-          : <><i className="set-mark"/><Icon name="loop"/><i className="reset-mark"/></>}
+        {node.kind === 'neuron' ? <Sparks value={node.threshold ?? 2}/> : <Sparks value={node.biasValue ?? 1} signed/>}
       </button>
       {piece.sockets.map(port => (
         <button key={port.id} {...studProps(port)} {...handlers({ kind: 'socket', port })}
@@ -133,8 +130,8 @@ function Tile({ piece, editor, world, simple }: {
   );
 }
 
-export function CircuitBoard({ brain, level, world, signals, canLatch, onEdit, onPreview, onPause, onToggle, playing, onReset,
-  undo, redo, speed, step, onSpeed, hint, dismissHint, solved }: BoardProps) {
+export function CircuitBoard({ brain, level, world, signals, onEdit, onPreview, onPause, onToggle, playing, onReset,
+  undo, resetBoard, speed, step, onSpeed, hint, dismissHint, solved }: BoardProps) {
   const editor = useBoard(brain, onEdit, onPreview, world.tick);
   const { layout, board, selected, clear, handlers } = editor;
   const cue = solved ? { action: 'run' as const } : nextHint(level, brain);
@@ -142,8 +139,7 @@ export function CircuitBoard({ brain, level, world, signals, canLatch, onEdit, o
   const showHand = !editor.source && !selected && !editor.moving && (hint || (!world.tick && tutorial));
   const failed = world.status === 'failed';
   const running = world.status === 'running';
-  const palette: PaletteBlockKind[] = [...level.palette];
-  if (canLatch && level.index >= 5) palette.push('latch');
+  const palette: PaletteBlockKind[] = level.palette;
   const go = failed ? 'Reset' : playing ? 'Pause' : running ? 'Resume' : 'Play';
 
   return (
@@ -168,8 +164,7 @@ export function CircuitBoard({ brain, level, world, signals, canLatch, onEdit, o
         {palette.map(tool => (
           <button key={tool} className={`supply ${tool} ${hint && cue.action === 'add' && cue.tool === tool ? 'inviting' : ''}`} {...handlers({ kind: 'tray', tool })}
             aria-label={`Add ${tool === 'bias' ? 'Always' : tool}`} data-testid={`add-tool-${tool}`}>
-            {tool === 'latch' ? <Icon name="loop"/> : tool === 'neuron' ? <Neuron/> :
-              <img src="/assets/forest/bolt.webp" alt=""/>}
+            {tool === 'neuron' ? <Neuron/> : <img src="/assets/forest/bolt.webp" alt=""/>}
             <Icon name="add"/>
           </button>
         ))}
@@ -185,8 +180,8 @@ export function CircuitBoard({ brain, level, world, signals, canLatch, onEdit, o
             {Array.from({ length: Math.log2(speed) + 1 }, (_, i) => <Icon key={i} name="play"/>)}
           </Round>
         </> : <>
-          {undo && <Round icon="undo" label="Undo" onClick={undo}/>}
-          {redo && <Round icon="redo" label="Redo" onClick={redo}/>}
+          {undo && <Round icon="undo" label="Undo" data-testid="undo-btn" onClick={undo}/>}
+          {resetBoard && <Round icon="bin" label="Reset board" data-testid="reset-board-btn" onClick={() => { clear(); resetBoard(); }}/>}
         </>}
       </div>
     </div>

@@ -55,7 +55,6 @@ const LEVEL_1: CanopyLevelSpec = {
   hint: 'Drag between the gold dots.',
   start: { gx: 0, gy: 2, dir: 0 },
   scenery: 'glade',
-  ends: [],
   deck: branches([[0, 2], [1, 2], [2, 2], [3, 2], [4, 2], [5, 2], [6, 2]]),
   aphids: [
     { id: 'a1', gx: 2, gy: 2 },
@@ -77,51 +76,56 @@ const LEVEL_1: CanopyLevelSpec = {
 };
 
 // =========================================================================
-// LEVEL 2: Not So Fast
+// LEVEL 2: Twin Branches (2-input AND gate -> Neuron threshold 2)
 // =========================================================================
 const LEVEL_2: CanopyLevelSpec = {
   id: 'ch1_lv2_not_so_fast',
   chapter: 1,
   index: 2,
-  title: 'Not So Fast',
-  briefing: 'Oak gives two sparks. A twig gives one and snaps.',
-  hint: 'Route the sparks through the neuron.',
+  title: 'Twin Branches',
+  briefing: 'Turn right only where the branch splits both ways.',
+  hint: 'Connect Left and Right through the neuron.',
   start: { gx: 0, gy: 2, dir: 0 },
   scenery: 'glade',
-  ends: [{ gx: 5, gy: 2, dir: 0, kind: 'twig', length: 2 }],
-  deck: branches([[0, 2], [1, 2], [2, 2], [3, 2], [4, 2], [5, 2]]),
+  deck: branches([
+    [0, 2], [1, 2], [2, 2], [3, 2], [4, 2],
+    [1, 3], [2, 1],
+    [4, 1], [4, 3], [4, 4],
+  ]),
   aphids: [
     { id: 'a1', gx: 1, gy: 2 },
     { id: 'a2', gx: 3, gy: 2 },
-    { id: 'a3', gx: 5, gy: 2 },
+    { id: 'a3', gx: 4, gy: 4 },
   ],
   berrySigns: [],
   hawks: [],
   settleTicksAfterWin: 2,
   maxTicks: 22,
-  allowedWeights: [1, 2],
+  allowedWeights: [1],
   allowDecay: false,
   palette: ['neuron'],
-  par: { maxBlocks: 1, maxTicks: 9 },
+  par: { maxBlocks: 1, maxTicks: 11 },
   initialBrain: emptyBrain([
-    makeSensor('in_ahead', 'branchAhead', 'Ahead', 175),
-    makeActuator('out_walk', 'walk', 'Walk', 175),
+    makeSensor('in_ahead', 'branchAhead', 'Ahead', 78),
+    makeSensor('in_left', 'branchL', 'Left', 175),
+    makeSensor('in_right', 'branchR', 'Right', 272),
+    makeActuator('out_walk', 'walk', 'Walk', 115),
+    makeActuator('out_turnR', 'turnR', 'Right', 235),
   ]),
 };
 
 // =========================================================================
-// LEVEL 3: Eye in the Sky
+// LEVEL 3: Eye in the Sky (Negative wire inhibition)
 // =========================================================================
 const LEVEL_3: CanopyLevelSpec = {
   id: 'ch1_lv3_eye_in_sky',
   chapter: 1,
   index: 3,
   title: 'Eye in the Sky',
-  briefing: 'Stay still in the hawk’s shadow.',
+  briefing: 'Stay still in the owl’s shadow.',
   hint: 'Stop when the shadow reaches Ruby.',
   start: { gx: 0, gy: 2, dir: 0 },
   scenery: 'brook',
-  ends: [],
   deck: branches([[0, 2], [1, 2], [2, 2], [3, 2], [4, 2], [5, 2], [6, 2], [7, 2]]),
   aphids: [
     { id: 'a1', gx: 2, gy: 2 },
@@ -144,7 +148,7 @@ const LEVEL_3: CanopyLevelSpec = {
   allowedWeights: [-2, -1, 1, 2],
   allowDecay: false,
   palette: ['neuron'],
-  par: { maxBlocks: 1, maxTicks: 15 },
+  par: { maxBlocks: 0, maxTicks: 15 },
   initialBrain: emptyBrain([
     makeSensor('in_ahead', 'branchAhead', 'Ahead', 120),
     makeSensor('in_shadow', 'skyShadow', 'Hawk', 230),
@@ -153,23 +157,17 @@ const LEVEL_3: CanopyLevelSpec = {
 };
 
 // =========================================================================
-// LEVEL 4: A Turn for the Better
+// LEVEL 4: A Turn for the Better (Bias + NOT gate)
 // =========================================================================
 const LEVEL_4: CanopyLevelSpec = {
   id: 'ch1_lv4_turn_better',
   chapter: 1,
   index: 4,
   title: 'A Turn for the Better',
-  briefing: 'Keep walking. Turn at each wooden rail.',
-  hint: 'Turn right at the rails.',
+  briefing: 'Keep walking. Turn right when the branch ends.',
+  hint: 'Turn right when no branch is ahead.',
   start: { gx: 1, gy: 1, dir: 0 },
   scenery: 'brook',
-  ends: [
-    { gx: 4, gy: 1, dir: 0, kind: 'stop' },
-    { gx: 4, gy: 4, dir: 1, kind: 'stop' },
-    { gx: 1, gy: 4, dir: 2, kind: 'stop' },
-    { gx: 1, gy: 1, dir: 3, kind: 'stop' },
-  ],
   deck: branches([
     [1, 1], [2, 1], [3, 1], [4, 1],
     [4, 2], [4, 3], [4, 4],
@@ -189,9 +187,9 @@ const LEVEL_4: CanopyLevelSpec = {
   allowedWeights: [-2, -1, 1, 2],
   allowDecay: false,
   palette: ['bias', 'neuron'],
-  par: { maxBlocks: 1, maxTicks: 16 },
+  par: { maxBlocks: 1, maxTicks: 15 },
   initialBrain: emptyBrain([
-    makeSensor('in_bump', 'bumpNose', 'Bump', 175),
+    makeSensor('in_ahead', 'branchAhead', 'Ahead', 175),
     makeActuator('out_walk', 'walk', 'Walk', 92),
     makeActuator('out_turnL', 'turnL', 'Left', 175),
     makeActuator('out_turnR', 'turnR', 'Right', 258),
@@ -199,22 +197,17 @@ const LEVEL_4: CanopyLevelSpec = {
 };
 
 // =========================================================================
-// LEVEL 5: New Directions
+// LEVEL 5: New Directions (Left/Right sensing + Straight priority)
 // =========================================================================
 const LEVEL_5: CanopyLevelSpec = {
   id: 'ch1_lv5_new_directions',
   chapter: 1,
   index: 5,
   title: 'New Directions',
-  briefing: 'Follow sturdy branches. Avoid thin twigs.',
+  briefing: 'Follow the winding branch to every aphid.',
   hint: 'Go straight when you can.',
   start: { gx: 0, gy: 1, dir: 0 },
   scenery: 'glade',
-  ends: [
-    { gx: 1, gy: 1, dir: 1, kind: 'twig', length: 1 },
-    { gx: 2, gy: 4, dir: 1, kind: 'stop' },
-    { gx: 5, gy: 4, dir: 0, kind: 'twig', length: 1 },
-  ],
   deck: branches([
     [0, 1], [1, 1], [2, 1],
     [2, 2], [2, 3], [2, 4],
@@ -234,12 +227,11 @@ const LEVEL_5: CanopyLevelSpec = {
   allowedWeights: [-2, -1, 1, 2],
   allowDecay: false,
   palette: ['neuron', 'bias'],
-  par: { maxBlocks: 3, maxTicks: 22 },
+  par: { maxBlocks: 0, maxTicks: 18 },
   initialBrain: emptyBrain([
-    makeSensor('in_ahead', 'branchAhead', 'Ahead', 74),
-    makeSensor('in_left', 'branchL', 'Left', 142),
-    makeSensor('in_right', 'branchR', 'Right', 210),
-    makeSensor('in_bump', 'bumpNose', 'Bump', 278),
+    makeSensor('in_ahead', 'branchAhead', 'Ahead', 78),
+    makeSensor('in_left', 'branchL', 'Left', 175),
+    makeSensor('in_right', 'branchR', 'Right', 272),
     makeActuator('out_walk', 'walk', 'Walk', 92),
     makeActuator('out_turnL', 'turnL', 'Left', 175),
     makeActuator('out_turnR', 'turnR', 'Right', 258),
@@ -247,24 +239,17 @@ const LEVEL_5: CanopyLevelSpec = {
 };
 
 // =========================================================================
-// LEVEL 6: Canopy Explorer (Chapter 1 Finale — Unlocks Latch Chip!)
+// LEVEL 6: Canopy Explorer (Chapter 1 Finale — Self-Loop Memory)
 // =========================================================================
 const LEVEL_6: CanopyLevelSpec = {
   id: 'ch1_lv6_canopy_explorer',
   chapter: 1,
   index: 6,
   title: 'Canopy Explorer',
-  unlocksChip: 'latch',
   briefing: 'Turn right at the first fork and left after the berries.',
   hint: 'Remember the berries.',
   start: { gx: 0, gy: 1, dir: 0 },
   scenery: 'twilight',
-  ends: [
-    { gx: 2, gy: 1, dir: 0, kind: 'stop' },
-    { gx: 2, gy: 0, dir: 2, kind: 'twig', length: 1 },
-    { gx: 2, gy: 8, dir: 1, kind: 'stop' },
-    { gx: 1, gy: 8, dir: 2, kind: 'twig', length: 1 },
-  ],
   deck: branches([
     [0, 1], [1, 1], [2, 1], [2, 0],
     [2, 2], [2, 3], [2, 4], [2, 5], [2, 6], [2, 7],
@@ -292,12 +277,12 @@ const LEVEL_6: CanopyLevelSpec = {
   allowedWeights: [-2, -1, 1, 2],
   allowDecay: false,
   palette: ['neuron', 'bias'],
-  par: { maxBlocks: 4, maxTicks: 24 },
+  par: { maxBlocks: 2, maxTicks: 24 },
   initialBrain: emptyBrain([
     makeSensor('in_ahead', 'branchAhead', 'Ahead', 56),
-    makeSensor('in_left', 'branchL', 'Left', 115),
-    makeSensor('in_right', 'branchR', 'Right', 175),
-    makeSensor('in_shadow', 'skyShadow', 'Hawk', 235),
+    makeSensor('in_shadow', 'skyShadow', 'Hawk', 115),
+    makeSensor('in_left', 'branchL', 'Left', 175),
+    makeSensor('in_right', 'branchR', 'Right', 235),
     makeSensor('in_berry', 'berrySign', 'Berry', 294),
     makeActuator('out_walk', 'walk', 'Walk', 92),
     makeActuator('out_turnL', 'turnL', 'Left', 175),

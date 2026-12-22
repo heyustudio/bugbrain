@@ -61,14 +61,6 @@ function legs(root: Object3D, material: Material, heightAt: HeightAt) {
         foot.y -= (.08 + .06 * Math.sin(t * 35 + leg.row * 2)) * carry;
         foot.x += .074 * Math.sin(t * 29 + leg.side) * carry;
       }
-      if (world.snappedTwig) {
-        // Close each foot around the twig when it leaves the wide surface.
-        // Use its own travel so a planted foot stays pinned.
-        const grip = smooth((travel + leg.rest.x - .29) / .25);
-        foot.z = lerp(foot.z, leg.side * .051, grip);
-        foot.x -= grip * Math.max(0, leg.rest.x - .18);
-        foot.y -= grip * (foot.x * Math.sin(motion.breakAngle) + .015);
-      }
       if (drop) {
         foot.lerp(leg.rest, smooth(drop * 3));
         foot.y += .07 * Math.sin(drop * 14 + leg.row);
@@ -103,7 +95,7 @@ export function ladybug(parent: Object3D, heightAt: HeightAt) {
   return (world: CanopyWorldState, m: ReturnType<typeof movement>, pose: SwoopPose,
     elapsed: number, tickMs: number, time: number, still: boolean, yaw: number, elevation: number) => {
     const bug = world.ladybug;
-    const { x, y, z, heading, t, turn, bonk, drop } = m;
+    const { x, y, z, heading, t, turn, drop } = m;
     const walking = bug.action === 'walk' || bug.action === 'fall';
     const alive = world.status !== 'failed';
     const caught = bug.action === 'caught';
@@ -121,8 +113,8 @@ export function ladybug(parent: Object3D, heightAt: HeightAt) {
     root.rotation.order = 'YXZ';
     root.rotation.y = heading;
     root.rotation.x = .13 * lift * Math.sin(21 * (pose?.t ?? 0));
-    shell.position.set(bonk * .041, -.028 - .067 * tuck - .026 * bite + .035 * cheer, 0);
-    shell.rotation.z = -.073 * bite - .14 * bonk - .91 * smooth(drop * 2) + .12 * cheer - Math.min(.084, m.breakAngle);
+    shell.position.set(0, -.028 - .067 * tuck - .026 * bite + .035 * cheer, 0);
+    shell.rotation.z = -.073 * bite - .91 * smooth(drop * 2) + .12 * cheer;
     shell.rotation.x = turn * -.11 * Math.sin(t * Math.PI);
     head.position.set(.68 - tuck * .19, .875 - .092 * bite - .19 * tuck + .04 * cheer, 0);
     const viewer = yaw - Math.PI / 2 - heading;
@@ -132,9 +124,9 @@ export function ladybug(parent: Object3D, heightAt: HeightAt) {
     head.rotation.z = .15 + .5 * elevation + .126 * Number(startle) + .21 * cheer - .16 * bite + .028 * look
       + .36 * warning - .26 * lift - .27 * tuck;
     const expression = cheer > .25 ? 'grin' : tuck ? 'hide' : startle || (warning > .6 && !eating) ? 'surprise' :
-      bonk > .25 ? 'brace' : eating && t > .36 ? t < .72 ? 'bite' : 'chew' : blink ? 'blink' : 'look';
+      eating && t > .36 ? t < .72 ? 'bite' : 'chew' : blink ? 'blink' : 'look';
     face.set(expression);
-    antennae(time, tuck * 1.28 - bonk * .55 + (startle ? .32 : 0) - bite * .3);
+    antennae(time, tuck * 1.28 + (startle ? .32 : 0) - bite * .3);
     gait(world, m, pose, cheer, walking || !!turn);
   };
 }

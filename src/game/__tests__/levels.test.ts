@@ -27,30 +27,31 @@ describe('Chapter 1 (Ladybug — Sunlit Canopy) — All 6 Levels', () => {
     expect(countPlaceableNodes(brain)).toBeLessThanOrEqual(lv.par.maxBlocks);
   });
 
-  it('Level 2 (Not So Fast): naive direct wire snaps twig; Threshold >= 2 Neuron wins', () => {
+  it('Level 2 (Twin Branches): OR/single-side wires take decoy stubs; Threshold >= 2 AND Neuron wins', () => {
     const lv = CHAPTER_1_LEVELS[1];
 
-    // Naive direct wire steps onto flimsy twig (1) and snaps it!
-    const naive = cloneBrain(lv.initialBrain);
-    naive.wires.push({
-      id: 'w1',
-      fromNode: 'in_ahead',
-      fromPort: 'out',
-      toNode: 'out_walk',
-      toPort: 'in',
-      weight: 1,
-    });
-    const naiveRes = runCanopySimulation(lv, naive).finalWorld;
-    expect(naiveRes.status).toBe('failed');
-    expect(naiveRes.failReason).toBe('twig');
-
-    // Proper solution: Neuron (threshold >= 2)
-    const brain = cloneBrain(lv.initialBrain);
-    brain.nodes.push({ id: 'n1', kind: 'neuron', threshold: 2, x: 400, y: 175 });
-    brain.wires.push(
-      { id: 'w1', fromNode: 'in_ahead', fromPort: 'out', toNode: 'n1', toPort: 'in', weight: 1 },
-      { id: 'w2', fromNode: 'n1', fromPort: 'out', toNode: 'out_walk', toPort: 'in', weight: 1 },
+    // Naive direct wire Right -> Turn R takes early decoy stub (1,3) and fails
+    const naiveRight = cloneBrain(lv.initialBrain);
+    naiveRight.wires.push(
+      { id: 'w1', fromNode: 'in_ahead', fromPort: 'out', toNode: 'out_walk', toPort: 'in', weight: 1 },
+      { id: 'w2', fromNode: 'in_right', fromPort: 'out', toNode: 'out_turnR', toPort: 'in', weight: 1 },
     );
+    expect(runCanopySimulation(lv, naiveRight).finalWorld.status).toBe('failed');
+
+    // Threshold 1 (OR gate) also takes early decoy stub and fails
+    const orGate = cloneBrain(lv.initialBrain);
+    orGate.nodes.push({ id: 'n1', kind: 'neuron', threshold: 1, x: 360, y: 238 });
+    orGate.wires.push(
+      { id: 'w1', fromNode: 'in_ahead', fromPort: 'out', toNode: 'out_walk', toPort: 'in', weight: 1 },
+      { id: 'w2', fromNode: 'in_left', fromPort: 'out', toNode: 'n1', toPort: 'in', weight: 1 },
+      { id: 'w3', fromNode: 'in_right', fromPort: 'out', toNode: 'n1', toPort: 'in', weight: 1 },
+      { id: 'w4', fromNode: 'n1', fromPort: 'out', toNode: 'out_turnR', toPort: 'in', weight: 1 },
+    );
+    expect(runCanopySimulation(lv, orGate).finalWorld.status).toBe('failed');
+
+    // Proper solution: Left + Right -> Neuron (threshold >= 2) -> Turn R
+    const brain = cloneBrain(orGate);
+    brain.nodes.find((n) => n.id === 'n1')!.threshold = 2;
 
     const { finalWorld } = runCanopySimulation(lv, brain);
     expect(finalWorld.status).toBe('won');
@@ -59,7 +60,7 @@ describe('Chapter 1 (Ladybug — Sunlit Canopy) — All 6 Levels', () => {
     expect(countPlaceableNodes(brain)).toBeLessThanOrEqual(lv.par.maxBlocks);
   });
 
-  it('Level 3 (Eye in the Sky): walking under hawk fails; -2 inhibition freezes safely & wins', () => {
+  it('Level 3 (Eye in the Sky): walking under hawk fails; -1 inhibition freezes safely & wins', () => {
     const lv = CHAPTER_1_LEVELS[2];
 
     // Without hawk inhibition -> spotted!
@@ -76,109 +77,119 @@ describe('Chapter 1 (Ladybug — Sunlit Canopy) — All 6 Levels', () => {
     expect(recklessRes.status).toBe('failed');
     expect(recklessRes.failReason).toBe('hawk');
 
-    // With Sky Shadow (-2) -> freezes under shadow and wins!
+    // With Sky Shadow (-1) -> freezes under shadow and wins!
     const brain = cloneBrain(lv.initialBrain);
     brain.wires.push(
       { id: 'w1', fromNode: 'in_ahead', fromPort: 'out', toNode: 'out_walk', toPort: 'in', weight: 1 },
-      { id: 'w2', fromNode: 'in_shadow', fromPort: 'out', toNode: 'out_walk', toPort: 'in', weight: -2 },
+      { id: 'w2', fromNode: 'in_shadow', fromPort: 'out', toNode: 'out_walk', toPort: 'in', weight: -1 },
     );
     const { finalWorld, history } = runCanopySimulation(lv, brain);
     expect(finalWorld.status).toBe('won');
     expect(history.some((w) => w.ladybug.tucked)).toBe(true);
     expect(finalWorld.tick).toBeLessThanOrEqual(lv.par.maxTicks);
+    expect(countPlaceableNodes(brain)).toBeLessThanOrEqual(lv.par.maxBlocks);
   });
 
-  it('Level 4 (A Turn for the Better): Bias -> Walk + Bump Nose -> Turn R wins; Turn L falls', () => {
+  it('Level 4 (A Turn for the Better): Bias -> Walk falls; Ahead -> Walk + NOT-gate Turn R wins within par', () => {
     const lv = CHAPTER_1_LEVELS[3];
 
-    // Wrong turn direction (Turn L) walks off canopy
-    const wrong = cloneBrain(lv.initialBrain);
-    wrong.nodes.push({ id: 'b1', kind: 'bias', biasValue: 1, x: 350, y: 92 });
-    wrong.wires.push(
-      { id: 'w1', fromNode: 'b1', fromPort: 'out', toNode: 'out_walk', toPort: 'in', weight: 1 },
-      { id: 'w2', fromNode: 'in_bump', fromPort: 'out', toNode: 'out_turnL', toPort: 'in', weight: 1 },
-    );
-    expect(runCanopySimulation(lv, wrong).finalWorld.failReason).toBe('fall');
+    // Constant Walk without sensing Ahead walks right off the corner edge
+    const reckless = cloneBrain(lv.initialBrain);
+    reckless.nodes.push({ id: 'b1', kind: 'bias', biasValue: 1, x: 350, y: 258 });
+    reckless.wires.push({
+      id: 'w1', fromNode: 'b1', fromPort: 'out', toNode: 'out_walk', toPort: 'in', weight: 1,
+    });
+    expect(runCanopySimulation(lv, reckless).finalWorld.failReason).toBe('fall');
 
-    // Canonical solution: Bias (+1) -> Walk, Bump Nose (+1) -> Turn R
+    // Canonical solution: Ahead (+1) -> Walk, Bias (+1) + Ahead (-1) -> Turn R
     const brain = cloneBrain(lv.initialBrain);
-    brain.nodes.push({ id: 'b1', kind: 'bias', biasValue: 1, x: 350, y: 92 });
+    brain.nodes.push({ id: 'b1', kind: 'bias', biasValue: 1, x: 350, y: 258 });
     brain.wires.push(
-      { id: 'w1', fromNode: 'b1', fromPort: 'out', toNode: 'out_walk', toPort: 'in', weight: 1 },
-      { id: 'w2', fromNode: 'in_bump', fromPort: 'out', toNode: 'out_turnR', toPort: 'in', weight: 1 },
+      { id: 'w1', fromNode: 'in_ahead', fromPort: 'out', toNode: 'out_walk', toPort: 'in', weight: 1 },
+      { id: 'w2', fromNode: 'b1', fromPort: 'out', toNode: 'out_turnR', toPort: 'in', weight: 1 },
+      { id: 'w3', fromNode: 'in_ahead', fromPort: 'out', toNode: 'out_turnR', toPort: 'in', weight: -1 },
     );
 
     const { finalWorld } = runCanopySimulation(lv, brain);
     expect(finalWorld.status).toBe('won');
     expect(finalWorld.eatenAphidIds.length).toBe(4);
     expect(finalWorld.tick).toBeLessThanOrEqual(lv.par.maxTicks);
+    expect(countPlaceableNodes(brain)).toBeLessThanOrEqual(lv.par.maxBlocks);
+
+    // Reversing with Turn L still solves via U-turn, but exceeds par ticks
+    const slow = cloneBrain(brain);
+    for (const w of slow.wires) {
+      if (w.toNode === 'out_turnR') w.toNode = 'out_turnL';
+    }
+    const slowRes = runCanopySimulation(lv, slow).finalWorld;
+    expect(slowRes.status).toBe('won');
+    expect(slowRes.tick).toBeGreaterThan(lv.par.maxTicks);
   });
 
-  it('Level 5 (New Directions): navigates both L & R branches while ignoring flimsy twigs', () => {
+  it('Level 5 (New Directions): navigates both L & R branches with Ahead inhibiting turns', () => {
     const lv = CHAPTER_1_LEVELS[4];
 
-    // Canonical 1-neuron solution (Branch Ahead inhibits turns + Threshold >= 2 for Walk)
-    const brain = cloneBrain(lv.initialBrain);
-    brain.nodes.push({ id: 'n_walk', kind: 'neuron', threshold: 2, x: 400, y: 92 });
+    // Without Ahead inhibition, turning right puts the previous branch on the right and loops back
+    const naive = cloneBrain(lv.initialBrain);
+    naive.wires.push(
+      { id: 'w1', fromNode: 'in_ahead', fromPort: 'out', toNode: 'out_walk', toPort: 'in', weight: 1 },
+      { id: 'w2', fromNode: 'in_left', fromPort: 'out', toNode: 'out_turnL', toPort: 'in', weight: 1 },
+      { id: 'w3', fromNode: 'in_right', fromPort: 'out', toNode: 'out_turnR', toPort: 'in', weight: 1 },
+    );
+    expect(runCanopySimulation(lv, naive).finalWorld.status).toBe('failed');
+
+    // Canonical 0-block solution
+    const brain = cloneBrain(naive);
     brain.wires.push(
-      { id: 'w1', fromNode: 'in_ahead', fromPort: 'out', toNode: 'n_walk', toPort: 'in', weight: 1 },
-      { id: 'w2', fromNode: 'n_walk', fromPort: 'out', toNode: 'out_walk', toPort: 'in', weight: 1 },
-      { id: 'w3', fromNode: 'in_left', fromPort: 'out', toNode: 'out_turnL', toPort: 'in', weight: 1 },
       { id: 'w4', fromNode: 'in_ahead', fromPort: 'out', toNode: 'out_turnL', toPort: 'in', weight: -1 },
-      { id: 'w5', fromNode: 'in_right', fromPort: 'out', toNode: 'out_turnR', toPort: 'in', weight: 1 },
-      { id: 'w6', fromNode: 'in_ahead', fromPort: 'out', toNode: 'out_turnR', toPort: 'in', weight: -1 },
+      { id: 'w5', fromNode: 'in_ahead', fromPort: 'out', toNode: 'out_turnR', toPort: 'in', weight: -1 },
     );
 
     const { finalWorld } = runCanopySimulation(lv, brain);
     expect(finalWorld.status).toBe('won');
     expect(finalWorld.eatenAphidIds.length).toBe(4);
     expect(finalWorld.tick).toBeLessThanOrEqual(lv.par.maxTicks);
+    expect(countPlaceableNodes(brain)).toBeLessThanOrEqual(lv.par.maxBlocks);
   });
 
-  it('Level 6 (Canopy Explorer Finale): requires self-loop memory & hawk freeze; also works with Latch chip', () => {
+  it('Level 6 (Canopy Explorer Finale): requires self-loop memory & hawk freeze', () => {
     const lv = CHAPTER_1_LEVELS[5];
 
     // Stateless always-right brain takes the wrong branch at Fork B and fails!
     const alwaysRight = cloneBrain(lv.initialBrain);
-    alwaysRight.nodes.push({ id: 'nw', kind: 'neuron', threshold: 2, x: 380, y: 80 });
     alwaysRight.wires.push(
-      { id: 'w1', fromNode: 'in_ahead', fromPort: 'out', toNode: 'nw', toPort: 'in', weight: 1 },
-      { id: 'w2', fromNode: 'nw', fromPort: 'out', toNode: 'out_walk', toPort: 'in', weight: 1 },
-      { id: 'w3', fromNode: 'in_shadow', fromPort: 'out', toNode: 'out_walk', toPort: 'in', weight: -2 },
-      { id: 'w4', fromNode: 'in_right', fromPort: 'out', toNode: 'out_turnR', toPort: 'in', weight: 1 },
-      { id: 'w5', fromNode: 'in_ahead', fromPort: 'out', toNode: 'out_turnR', toPort: 'in', weight: -1 },
+      { id: 'w1', fromNode: 'in_ahead', fromPort: 'out', toNode: 'out_walk', toPort: 'in', weight: 1 },
+      { id: 'w2', fromNode: 'in_shadow', fromPort: 'out', toNode: 'out_walk', toPort: 'in', weight: -1 },
+      { id: 'w3', fromNode: 'in_right', fromPort: 'out', toNode: 'out_turnR', toPort: 'in', weight: 1 },
+      { id: 'w4', fromNode: 'in_ahead', fromPort: 'out', toNode: 'out_turnR', toPort: 'in', weight: -1 },
     );
     const wrongRes = runCanopySimulation(lv, alwaysRight).finalWorld;
     expect(wrongRes.status).toBe('failed');
     expect(wrongRes.ladybug.gx).toBe(1);
     expect(wrongRes.ladybug.gy).toBe(8);
 
-    // Canonical Hand-Wired Self-Loop Memory Solution (4 neurons)
+    // Canonical Hand-Wired Self-Loop Memory Solution (2 neurons)
     const brain = cloneBrain(lv.initialBrain);
     brain.nodes.push(
-      { id: 'n_walk', kind: 'neuron', threshold: 2, x: 400, y: 82 },
-      { id: 'n_left', kind: 'neuron', threshold: 3, x: 460, y: 175 },
-      { id: 'n_right', kind: 'neuron', threshold: 2, x: 460, y: 258 },
-      { id: 'n_mem', kind: 'neuron', threshold: 1, x: 265, y: 294 },
+      { id: 'n_left', kind: 'neuron', threshold: 2, x: 445, y: 175 },
+      { id: 'n_mem', kind: 'neuron', threshold: 1, x: 273, y: 288 },
     );
     brain.wires.push(
       // Walk + Hawk Freeze
-      { id: 'w1', fromNode: 'in_ahead', fromPort: 'out', toNode: 'n_walk', toPort: 'in', weight: 1 },
-      { id: 'w2', fromNode: 'n_walk', fromPort: 'out', toNode: 'out_walk', toPort: 'in', weight: 1 },
-      { id: 'w3', fromNode: 'in_shadow', fromPort: 'out', toNode: 'out_walk', toPort: 'in', weight: -2 },
+      { id: 'w1', fromNode: 'in_ahead', fromPort: 'out', toNode: 'out_walk', toPort: 'in', weight: 1 },
+      { id: 'w2', fromNode: 'in_shadow', fromPort: 'out', toNode: 'out_walk', toPort: 'in', weight: -1 },
       // Self-loop Berry Memory
       { id: 'wm1', fromNode: 'in_berry', fromPort: 'out', toNode: 'n_mem', toPort: 'in', weight: 1 },
       { id: 'wm2', fromNode: 'n_mem', fromPort: 'out', toNode: 'n_mem', toPort: 'in', weight: 1 },
-      // Turn L when Branch L == 2 AND Ahead == 0 AND Memory == 1
+      // Turn L when Branch L == 1 AND Ahead == 0 AND Memory == 1
       { id: 'wl1', fromNode: 'in_left', fromPort: 'out', toNode: 'n_left', toPort: 'in', weight: 1 },
       { id: 'wl2', fromNode: 'in_ahead', fromPort: 'out', toNode: 'n_left', toPort: 'in', weight: -1 },
       { id: 'wl3', fromNode: 'n_mem', fromPort: 'out', toNode: 'n_left', toPort: 'in', weight: 1 },
       { id: 'wl4', fromNode: 'n_left', fromPort: 'out', toNode: 'out_turnL', toPort: 'in', weight: 1 },
-      // Turn R when Branch R == 2 AND Ahead == 0 AND Memory == 0
-      { id: 'wr1', fromNode: 'in_right', fromPort: 'out', toNode: 'n_right', toPort: 'in', weight: 1 },
-      { id: 'wr2', fromNode: 'in_ahead', fromPort: 'out', toNode: 'n_right', toPort: 'in', weight: -1 },
-      { id: 'wr3', fromNode: 'n_mem', fromPort: 'out', toNode: 'n_right', toPort: 'in', weight: -1 },
-      { id: 'wr4', fromNode: 'n_right', fromPort: 'out', toNode: 'out_turnR', toPort: 'in', weight: 1 },
+      // Turn R when Branch R == 1 AND Ahead == 0 AND Memory == 0
+      { id: 'wr1', fromNode: 'in_right', fromPort: 'out', toNode: 'out_turnR', toPort: 'in', weight: 1 },
+      { id: 'wr2', fromNode: 'in_ahead', fromPort: 'out', toNode: 'out_turnR', toPort: 'in', weight: -1 },
+      { id: 'wr3', fromNode: 'n_mem', fromPort: 'out', toNode: 'out_turnR', toPort: 'in', weight: -1 },
     );
 
     const { finalWorld, history } = runCanopySimulation(lv, brain);
@@ -190,17 +201,7 @@ describe('Chapter 1 (Ladybug — Sunlit Canopy) — All 6 Levels', () => {
 
     // Without hawk freeze wire, the hawk catches the ladybug on the bridge!
     const noHawkBrain = cloneBrain(brain);
-    noHawkBrain.wires = noHawkBrain.wires.filter((w) => w.id !== 'w3');
+    noHawkBrain.wires = noHawkBrain.wires.filter((w) => w.id !== 'w2');
     expect(runCanopySimulation(lv, noHawkBrain).finalWorld.failReason).toBe('hawk');
-
-    // Replay with unlocked Latch chip also wins!
-    const latchBrain = cloneBrain(brain);
-    const memNode = latchBrain.nodes.find((n) => n.id === 'n_mem')!;
-    memNode.kind = 'latch';
-    delete memNode.threshold;
-    latchBrain.wires = latchBrain.wires
-      .filter((w) => w.id !== 'wm2')
-      .map((w) => (w.id === 'wm1' ? { ...w, toPort: 'set' } : w));
-    expect(runCanopySimulation(lv, latchBrain).finalWorld.status).toBe('won');
   });
 });

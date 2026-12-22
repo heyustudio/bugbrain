@@ -3,7 +3,7 @@ import {
   Sprite, SpriteMaterial, SRGBColorSpace,
 } from 'three';
 import { CanopyWorldState, GridPoint } from '../game/types';
-import { biteTime, contact, lerp, snapTime } from './motion';
+import { biteTime, contact, lerp } from './motion';
 
 function dangerMarker(parent: Object3D) {
   const canvas = document.createElement('canvas');
@@ -79,12 +79,11 @@ export function effects(parent: Object3D, maxTicks: number) {
 
     sparks.mesh.count = 0;
     const win = world.status === 'won';
-    const snap = world.snappedTwig;
-    const burst = win || snap || world.ateAphidThisTick || world.berryTriggered;
-    const age = (elapsed - (snap ? snapTime : world.ladybug.action === 'walk' ? tickMs * biteTime : 0)) / (win ? 710 : 380);
+    const burst = win || world.ateAphidThisTick || world.berryTriggered;
+    const age = (elapsed - (world.ladybug.action === 'walk' ? tickMs * biteTime : 0)) / (win ? 710 : 380);
     if (!burst || age < 0 || age >= 1) return;
     const origin = contact(world);
-    sparks.mesh.material.color.setHex(snap ? 0xffad56 : world.berryTriggered ? 0xff5a75 : 0xfff389);
+    sparks.mesh.material.color.setHex(world.berryTriggered ? 0xff5a75 : 0xfff389);
     for (let i = 0; i < 16; i++) {
       const a = i * Math.PI / 8;
       const distance = (.16 + age * (i % 3 + 3) * .16) * (win ? 1.45 : 1);

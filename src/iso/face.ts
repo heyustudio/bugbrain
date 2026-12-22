@@ -1,7 +1,7 @@
 import { CanvasTexture, MeshStandardMaterial, SRGBColorSpace } from 'three';
 
 type Context = CanvasRenderingContext2D;
-export type Expression = 'look' | 'blink' | 'bite' | 'chew' | 'surprise' | 'brace' | 'hide' | 'grin';
+export type Expression = 'look' | 'blink' | 'bite' | 'chew' | 'surprise' | 'hide' | 'grin';
 
 function texture(canvas: HTMLCanvasElement) {
   const map = new CanvasTexture(canvas);
@@ -28,7 +28,7 @@ function arc(c: Context, x: number, y: number, dx: number, dy: number, tx: numbe
 // Features are painted in angular coordinates on the head mesh, so they
 // turn out of sight with Ruby. No screen-space face swaps or billboarding.
 function drawFace(c: Context, mood: Expression, aphid: boolean) {
-  const closed = ['blink', 'chew', 'hide', 'brace', 'grin'].includes(mood);
+  const closed = ['blink', 'chew', 'hide', 'grin'].includes(mood);
   const wide = mood === 'surprise';
   const open = mood === 'bite' || mood === 'grin';
   c.fillStyle = aphid ? '#ffe534' : '#302b49';
@@ -47,7 +47,7 @@ function drawFace(c: Context, mood: Expression, aphid: boolean) {
     blush.addColorStop(1, '#ff7c6600');
     ellipse(c, .68, .34, .4, .39, blush);
     if (closed) {
-      const y = mood === 'hide' || mood === 'brace' ? .16 : -.17;
+      const y = mood === 'hide' ? .16 : -.17;
       arc(c, .19, .06, .49, y, .84, .034, .074);
       if (!aphid) arc(c, .76, .018, .92, .088, 1, -.028, .044);
     } else if (aphid) {
@@ -86,7 +86,7 @@ function drawFace(c: Context, mood: Expression, aphid: boolean) {
     const width = wide ? .107 : .202;
     ellipse(c, 0, y + .054, width, .157, '#280d20');
     ellipse(c, 0, y + .146, width * .61, .059, '#ff7470');
-  } else if (mood === 'hide' || mood === 'brace') {
+  } else if (mood === 'hide') {
     arc(c, -.1, y, 0, y - .137, .1, y, .042);
   } else {
     arc(c, -.134, y - .03, 0, y + .143, .134, y - .03, .039);

@@ -22,8 +22,7 @@ export function animationDuration(world: CanopyWorldState, tickMs: number) {
 
 export function contact(world: CanopyWorldState): GridPoint {
   const bug = world.ladybug;
-  // The first foot lands on the weak branch at the destination cell. On a
-  // bare edge the last supported position is exactly halfway to that cell.
+  // On a bare edge the last supported position is exactly halfway to that cell.
   const progress = world.failReason === 'fall' ? HALF_CELL : 1;
   return { gx: lerp(bug.prevGx, bug.gx, progress), gy: lerp(bug.prevGy, bug.gy, progress) };
 }
@@ -33,20 +32,17 @@ export function movement(world: CanopyWorldState, elapsed: number, tickMs: numbe
   const fall = bug.action === 'fall';
   const t = clamp01(elapsed / animationDuration(world, tickMs));
   const turn = bug.action === 'turnL' ? -1 : bug.action === 'turnR' ? 1 : 0;
-  const bonk = bug.action === 'bonk' ? Math.sin(Math.PI * t) : 0;
   const stride = fall ? smooth(t / .41) : turn ? smooth(t) : t - Math.sin(2 * Math.PI * t) * .042;
   const drop = fall ? clamp01((elapsed - snapTime) / (fallTime - snapTime)) : 0;
   const destination = contact(world);
   const startHeading = -bug.prevDir * Math.PI / 2;
   const rotation = -turn * Math.PI / 2;
-  const beyond = drop * (world.snappedTwig ? .14 : .34);
+  const beyond = drop * .34;
   const x = lerp(bug.prevGx, destination.gx, stride) + beyond * Math.cos(startHeading);
   const z = lerp(bug.prevGy, destination.gy, stride) - beyond * Math.sin(startHeading);
-  const sag = world.snappedTwig ? .084 * smooth((t - .32) / .14) : 0;
   return {
-    t, x, z, y: -(1 - HALF_CELL) * Math.sin(sag) - 4.6 * drop * drop, heading: startHeading + rotation * stride,
-    turn, stride, bonk, drop, rotation, startHeading, destination,
-    breakAngle: world.snappedTwig ? sag + 1.95 * smooth(drop * 1.7) : 0,
+    t, x, z, y: -4.6 * drop * drop, heading: startHeading + rotation * stride,
+    turn, stride, drop, rotation, startHeading, destination,
   };
 }
 

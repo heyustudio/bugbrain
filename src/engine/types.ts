@@ -1,7 +1,7 @@
 export type DiscreteWeight = -2 | -1 | 1 | 2;
 export type DecayTicks = 0 | 1 | 2 | 3;
 
-export type AbstractionChipKind = 'latch' | 'pacemaker' | 'inch_motor' | 'ant_walk';
+export type AbstractionChipKind = 'pacemaker' | 'inch_motor' | 'ant_walk';
 
 export type BrainNodeKind =
   | 'input'
@@ -69,8 +69,6 @@ export function getNodeDimensions(kind: BrainNodeKind): NodeDimensions {
       return { w: 66, h: 44 };
     case 'neuron':
       return { w: 64, h: 64 };
-    case 'latch':
-      return { w: 126, h: 70 };
     case 'pacemaker':
       return { w: 126, h: 70 };
     case 'inch_motor':
@@ -95,12 +93,6 @@ export function getNodePorts(node: BrainNode): PortDef[] {
       return [
         { name: 'in', direction: 'in', dx: -hw, dy: 0 },
         { name: 'out', direction: 'out', dx: hw, dy: 0 },
-      ];
-    case 'latch':
-      return [
-        { name: 'set', direction: 'in', label: 'SET', dx: -hw, dy: -16, color: '#2b9348' },
-        { name: 'reset', direction: 'in', label: 'RST', dx: -hw, dy: 16, color: '#d9483b' },
-        { name: 'out', direction: 'out', label: 'MEM', dx: hw, dy: 0, color: '#d97706' },
       ];
     case 'pacemaker':
       return [
@@ -189,28 +181,6 @@ export interface ChipPeekInfo {
 }
 
 export const CHIP_PEEK_CATALOG: Record<AbstractionChipKind, ChipPeekInfo> = {
-  latch: {
-    kind: 'latch',
-    name: 'Latch Chip',
-    tagline: '1-Bit Self-Loop Memory',
-    unlockedIn: 'Chapter 1 · Level 6 (Canopy Explorer)',
-    summary:
-      'Holds ON once SET pulses, remembering a clue across turns until RST clears it. Inside, it is simply a Threshold ≥ 1 neuron wired back into itself!',
-    internalGraph: {
-      nodes: [
-        { id: 'p_set', kind: 'input', key: 'set', label: 'SET', x: 100, y: 80, fixed: true },
-        { id: 'p_rst', kind: 'input', key: 'reset', label: 'RST', x: 100, y: 185, fixed: true },
-        { id: 'p_mem', kind: 'neuron', threshold: 1, x: 310, y: 132 },
-        { id: 'p_out', kind: 'output', key: 'out', label: 'MEM', x: 510, y: 132, fixed: true },
-      ],
-      wires: [
-        { id: 'pw1', fromNode: 'p_set', fromPort: 'out', toNode: 'p_mem', toPort: 'in', weight: 1 },
-        { id: 'pw2', fromNode: 'p_rst', fromPort: 'out', toNode: 'p_mem', toPort: 'in', weight: -2 },
-        { id: 'pw3', fromNode: 'p_mem', fromPort: 'out', toNode: 'p_mem', toPort: 'in', weight: 1 },
-        { id: 'pw4', fromNode: 'p_mem', fromPort: 'out', toNode: 'p_out', toPort: 'in', weight: 1 },
-      ],
-    },
-  },
   pacemaker: {
     kind: 'pacemaker',
     name: 'Pacemaker Chip',

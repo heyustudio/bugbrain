@@ -18,38 +18,61 @@ export function starterBrain(level: CanopyLevelSpec): BrainGraph {
 
   switch (level.index) {
     case 2:
-      neuron('step', 360, 175, 1);
+      wires.push(wire('in_ahead', 'out_walk'));
+      neuron('both', 360, 238, 1);
       break;
     case 3:
+    case 5:
       wires.push(wire('in_ahead', 'out_walk'));
       break;
     case 4:
-      nodes.push({ id: 'power', kind: 'bias', x: 350, y: 76, biasValue: 1 });
+      wires.push(wire('in_ahead', 'out_walk'));
+      nodes.push({ id: 'power', kind: 'bias', x: 350, y: 258, biasValue: 1 });
       break;
-    case 5:
     case 6:
-      neuron('step', 425, 54, 2);
-      wires.push(wire('in_ahead', 'step'), wire('step', 'out_walk'));
-      if (level.index === 6) {
-        neuron('left', 450, 175, 3);
-        neuron('right', 450, 292, 2);
-        neuron('memory', 273, 283, 1);
-        wires.push(
-          wire('in_shadow', 'out_walk', -2),
-          wire('in_left', 'left'), wire('in_ahead', 'left', -1), wire('left', 'out_turnL'),
-          wire('in_right', 'right'), wire('in_ahead', 'right', -1), wire('right', 'out_turnR'),
-        );
-      }
+      neuron('left', 445, 175, 2);
+      neuron('memory', 273, 288, 1);
+      wires.push(
+        wire('in_ahead', 'out_walk'),
+        wire('in_shadow', 'out_walk', -1),
+        wire('in_left', 'left'), wire('in_ahead', 'left', -1), wire('left', 'out_turnL'),
+        wire('in_right', 'out_turnR'), wire('in_ahead', 'out_turnR', -1),
+      );
       break;
   }
   return graph;
 }
 
+export function sameBrain(a: BrainGraph, b: BrainGraph): boolean {
+  if (a.nodes.length !== b.nodes.length || a.wires.length !== b.wires.length) return false;
+  for (let i = 0; i < a.nodes.length; i++) {
+    const na = a.nodes[i], nb = b.nodes[i];
+    if (na.id !== nb.id || na.kind !== nb.kind || na.x !== nb.x || na.y !== nb.y ||
+      na.threshold !== nb.threshold || na.biasValue !== nb.biasValue || na.period !== nb.period) {
+      return false;
+    }
+  }
+  for (let i = 0; i < a.wires.length; i++) {
+    const wa = a.wires[i], wb = b.wires[i];
+    if (wa.fromNode !== wb.fromNode || wa.fromPort !== wb.fromPort ||
+      wa.toNode !== wb.toNode || wa.toPort !== wb.toPort ||
+      wa.weight !== wb.weight || (wa.decayTicks ?? 0) !== (wb.decayTicks ?? 0)) {
+      return false;
+    }
+  }
+  return true;
+}
+
 export function restoreBrain(level: CanopyLevelSpec, saved?: BrainGraph) {
   if (!saved || !Array.isArray(saved.nodes) || !Array.isArray(saved.wires)) return starterBrain(level);
   const graph = cloneBrain(saved);
-  // Refresh labels and discard the legacy pictograms without changing the player's wiring.
-  graph.nodes = [...level.initialBrain.nodes, ...graph.nodes.filter(n => !n.fixed)];
+  // Refresh labels, discard removed legacy node kinds, and drop wires whose endpoints no longer exist.
+  graph.nodes = [
+    ...level.initialBrain.nodes,
+    ...graph.nodes.filter(n => !n.fixed && (n.kind as string) !== 'latch'),
+  ];
+  const ids = new Set(graph.nodes.map(n => n.id));
+  graph.wires = graph.wires.filter(w => ids.has(w.fromNode) && ids.has(w.toNode));
   return graph;
 }
 

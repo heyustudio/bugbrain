@@ -12,7 +12,7 @@ import {
   HawkPatrol,
 } from './types';
 
-import { compileTerrain, Terrain, Exit } from './terrain';
+import { compileTerrain, Terrain } from './terrain';
 
 /**
  * Evaluates a hawk's shadow center in continuous grid space at time `t` (ticks).
@@ -60,8 +60,6 @@ export function isTileUnderHawk(
   return false;
 }
 
-const strength: Record<Exit, number> = { solid: 2, twig: 1, edge: 0, stop: 0 };
-
 export function sampleSensors(
   level: CanopyLevelSpec,
   terrain: Terrain,
@@ -71,12 +69,10 @@ export function sampleSensors(
   tick: number,
 ): Record<string, number> {
   const pose = { gx, gy };
-  const ahead = terrain.exit(pose, dir);
   return {
-    branchAhead: strength[ahead],
-    branchL: strength[terrain.exit(pose, ((dir + 3) % 4) as Direction)],
-    branchR: strength[terrain.exit(pose, ((dir + 1) % 4) as Direction)],
-    bumpNose: ahead === 'stop' ? 1 : 0,
+    branchAhead: terrain.exit(pose, dir) === 'solid' ? 1 : 0,
+    branchL: terrain.exit(pose, ((dir + 3) % 4) as Direction) === 'solid' ? 1 : 0,
+    branchR: terrain.exit(pose, ((dir + 1) % 4) as Direction) === 'solid' ? 1 : 0,
     skyShadow: isTileUnderHawk(level, gx, gy, tick) ? 1 : 0,
     berrySign: level.berrySigns.some(b => b.gx === gx && b.gy === gy) ? 1 : 0,
   };
@@ -139,7 +135,6 @@ export function stepCanopyWorld(
   let tucked = false;
   let status: CanopyWorldState['status'] = 'running';
   let failReason: CanopyWorldState['failReason'] = null;
-  let snappedTwig: { gx: number; gy: number } | undefined = undefined;
 
   const attemptingAction =
     (turnLOn && !turnROn) || (turnROn && !turnLOn) || walkOn;
@@ -172,15 +167,6 @@ export function stepCanopyWorld(
       action = 'fall';
       status = 'failed';
       failReason = 'fall';
-    } else if (exit === 'stop') {
-      action = 'bonk';
-    } else if (exit === 'twig') {
-      nextGx = targetGx;
-      nextGy = targetGy;
-      action = 'fall';
-      status = 'failed';
-      failReason = 'twig';
-      snappedTwig = { gx: targetGx, gy: targetGy };
     } else {
       nextGx = targetGx;
       nextGy = targetGy;
@@ -244,7 +230,6 @@ export function stepCanopyWorld(
     trace,
     berryTriggered,
     ateAphidThisTick,
-    snappedTwig,
   };
 
   return { nextWorld, nextBrainState };

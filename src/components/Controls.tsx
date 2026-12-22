@@ -13,7 +13,6 @@ const glyphs = {
   close: <path d="m5 5 14 14M5 19 19 5" strokeWidth="4.4"/>,
   levels: <path d="M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z" strokeWidth="1" fill="currentColor"/>,
   undo: <path d="M9 4 3 10l6 6m-5-6h9q8 0 8 9"/>,
-  redo: <path d="m15 4 6 6-6 6m5-6h-9q-8 0-8 9"/>,
   bin: <path d="M3 6h18m-12 0V3h6v3m-10 1 1.5 14h11L19 7m-9 3v7m4-7v7" strokeWidth="2.3"/>,
   add: <path d="M12 4v16M4 12h16" strokeWidth="4.5"/>,
   bulb: <path d="M9 17c0-3.6-4-4.1-4-9A7 7 0 0 1 19 8c0 4.9-4 5.4-4 9Zm1 4h4M9 8q0-2 2-2.5" strokeWidth="2.5"/>,
