@@ -6,6 +6,7 @@ import { Pollen } from './Controls';
 interface Props {
   level: CanopyLevelSpec;
   world: CanopyWorldState;
+  route: CanopyWorldState[];
   trail?: CanopyWorldState[];
   tickMs: number;
   changedAt: number;
@@ -17,12 +18,12 @@ interface Props {
   onStep: () => void;
 }
 
-export default function IsometricStage({ level, world, trail, tickMs, changedAt, paused, limit, scrubbing,
+export default function IsometricStage({ level, world, route, trail, tickMs, changedAt, paused, limit, scrubbing,
   onScrub, onSeek, onStep }: Props) {
   const [unavailable, setUnavailable] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
-  const frame = useRef({ world, trail, tickMs, changedAt, paused, scrubbing });
-  useLayoutEffect(() => { frame.current = { world, trail, tickMs, changedAt, paused, scrubbing }; });
+  const frame = useRef({ world, route, trail, tickMs, changedAt, paused, scrubbing });
+  useLayoutEffect(() => { frame.current = { world, route, trail, tickMs, changedAt, paused, scrubbing }; });
   const drag = useRef<{ pointer: number; x: number; tick: number; destination?: number } | null>(null);
 
   function start(e: PointerEvent) {
@@ -65,11 +66,11 @@ export default function IsometricStage({ level, world, trail, tickMs, changedAt,
     }
     function draw(now: number) {
       if (!scene) return;
-      const { world, trail, tickMs, changedAt, paused, scrubbing } = frame.current;
+      const { world, route, trail, tickMs, changedAt, paused, scrubbing } = frame.current;
       const age = Math.max(0, now - changedAt);
       const still = reduced.matches || paused || scrubbing;
       if (scene.needsRedraw() || previous !== world || (!still && (age < 950 || now - last >= 32))) {
-        scene.draw(world, trail, still ? 1500 : age, tickMs, still ? 1 : now / 1000, still);
+        scene.draw(world, trail, still ? 1500 : age, tickMs, still ? 1 : now / 1000, still, route);
         previous = world;
         last = now;
       }

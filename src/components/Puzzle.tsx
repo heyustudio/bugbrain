@@ -3,7 +3,7 @@ import { sfx } from '../audio/sfx';
 import { BrainGraph } from '../engine/types';
 import { restoreBrain, starterBrain } from '../game/circuits';
 import { playback } from '../game/simulator';
-import { biteTime, fallTime, snapTime } from '../iso/motion';
+import { animationDuration, biteTime, snapTime } from '../iso/motion';
 import { CanopyLevelSpec, CanopyWorldState } from '../game/types';
 import IsometricStage from './IsometricStage';
 import { CircuitBoard } from './CircuitBoard';
@@ -102,7 +102,7 @@ export function Puzzle({ level, saved, canLatch, chapterCleared, onEdit, onWin, 
     if (!next || won || tick === run.tick) return;
     const now = performance.now();
     const delay = next.ladybug.action === 'fall' ? snapTime : next.ateAphidThisTick ? tickMs * biteTime : 0;
-    const duration = next.ladybug.action === 'fall' ? fallTime : tickMs;
+    const duration = animationDuration(next, tickMs);
     setRun({ tick, changedAt: now - (scrubbed ? duration : 0),
       soundAt: tick > run.tick && next.status !== 'won' ? now + (scrubbed ? 0 : delay) : 0 });
     if (next.status === 'won') {
@@ -176,7 +176,7 @@ export function Puzzle({ level, saved, canLatch, chapterCleared, onEdit, onWin, 
 
   return (
     <main className={`scene game ${winding ? 'advanced' : 'simple'}`} data-puzzle={level.index}>
-      <IsometricStage world={scene} trail={trail} level={level} tickMs={tickMs} changedAt={run.changedAt} paused={!!panel}
+      <IsometricStage world={scene} route={trail ?? route} trail={trail} level={level} tickMs={tickMs} changedAt={run.changedAt} paused={!!panel}
         limit={brain.wires.length && !won ? route.length - 1 : 0} scrubbing={preview !== undefined}
         onScrub={tick => { setPlaying(false); setPreview(tick); }}
         onSeek={tick => seek(tick, true)} onStep={() => playing ? setPlaying(false) : step()}/>

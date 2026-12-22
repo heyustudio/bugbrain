@@ -1,0 +1,64 @@
+import { expect, it } from 'vitest';
+import { Box3, Group, Vector3 } from 'three';
+import { starterBrain, wire } from '../../game/circuits';
+import { CHAPTER_1_LEVELS } from '../../game/levels';
+import { createInitialWorldState, getHawkPosition, playback } from '../../game/simulator';
+import { compileTerrain } from '../../game/terrain';
+import { owl } from '../hawk';
+import { frameTerrain } from '../projection';
+import { swoopPose } from '../swoop';
+
+it.each([3, 6])('animates one dive across level %i’s consecutive freeze beats', index => {
+  const level = CHAPTER_1_LEVELS[index - 1];
+  const brain = starterBrain(level);
+  if (index === 3) brain.wires.push(wire('in_shadow', 'out_walk', -2));
+  const route = playback(level, brain);
+  const frozen = route.filter(world => world.ladybug.tucked);
+  const at = (i: number, t: number) => swoopPose(frozen[i], route, t, level.hawks, .5)!;
+
+  expect(at(0, 0).duck).toBe(0);
+  expect(at(0, .54)).toMatchObject({ strike: 1, duck: 1, lift: 0 });
+  for (let i = 1; i < frozen.length; i++) {
+    expect(at(i, 0).duck).toBe(at(i - 1, 1).duck);
+    expect(at(i, 0).strike).toBeCloseTo(at(i - 1, 1).strike);
+    expect(at(i, .54).strike).toBeLessThanOrEqual(at(i, 0).strike);
+  }
+  expect(at(frozen.length - 1, 1)).toMatchObject({ duck: 0, strike: 0, lift: 0 });
+});
+
+it('keeps Ruby on the bark until the talons reach her, even on a +2 wire', () => {
+  const level = CHAPTER_1_LEVELS[2];
+  const brain = starterBrain(level);
+  brain.wires.push(wire('in_shadow', 'out_walk', 2));
+  const route = playback(level, brain);
+  const caught = route.at(-1)!;
+  const at = (t: number) => swoopPose(caught, route, t, level.hawks, .5)!;
+  expect(caught.ladybug.action).toBe('caught');
+  expect(at(.54)).toMatchObject({ strike: 1, lift: 0, duck: 0 });
+  expect(at(1).lift).toBeGreaterThan(0);
+  expect(at(1.5).lift).toBe(at(1).lift);
+});
+
+it.each([3, 6])('flies fully out of view at full size in level %i', index => {
+  const level = CHAPTER_1_LEVELS[index - 1];
+  const terrain = compileTerrain(level);
+  const patrol = level.hawks[0];
+  const world = createInitialWorldState(level);
+  const group = new Group();
+  const draw = owl(group, patrol, new Vector3());
+  const bird = group.children[0];
+  for (const [width, height] of [[390, 420], [1366, 520]]) {
+    const view = frameTerrain(terrain, width, height);
+    let clock = patrol.periodTicks - patrol.phaseOffset;
+    while (getHawkPosition(patrol, clock).visible) {
+      const tick = Math.floor(clock) + 1;
+      draw({ ...world, tick }, clock - tick + 1, undefined, view);
+      expect(bird.visible).toBe(true);
+      expect(bird.scale.toArray()).toEqual([1, 1, 1]);
+      clock += .05;
+    }
+    const bounds = new Box3().setFromObject(bird, true);
+    bounds.applyMatrix4(view.camera.matrixWorldInverse).applyMatrix4(view.camera.projectionMatrix);
+    expect(bounds.min.y).toBeGreaterThan(1);
+  }
+});

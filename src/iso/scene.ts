@@ -6,8 +6,9 @@ import { compileTerrain, edgeKey } from '../game/terrain';
 import { CanopyLevelSpec, CanopyWorldState } from '../game/types';
 import { aphid, ladybug } from './critters';
 import { effects } from './effects';
-import { hawk, shadowOnWood } from './hawk';
-import { biteTime, smooth } from './motion';
+import { owl, shadowOnWood } from './hawk';
+import { biteTime, catchTime, movement, smooth } from './motion';
+import { swoopPose } from './swoop';
 import { footprint, frameTerrain, View } from './projection';
 import { tree } from './tree';
 import { woodland } from './woodland';
@@ -56,7 +57,7 @@ export function createScene(level: CanopyLevelSpec) {
     texture('/assets/forest/heartwood.webp'), texture('/assets/forest/bark.webp'));
   tree(surroundings, terrain, bark, footprint(terrain).yaw);
   const shadows = shadowOnWood(upper, level.hawks);
-  const birds = level.hawks.map((patrol, i) => hawk(scene, patrol, shadows[i]));
+  const birds = level.hawks.map((patrol, i) => owl(scene, patrol, shadows[i]));
   const bugs = level.aphids.map((p, i) => aphid(scene, p, i));
   const ruby = ladybug(scene, heightAt);
   const particles = effects(scene, level.maxTicks);
@@ -72,9 +73,12 @@ export function createScene(level: CanopyLevelSpec) {
   }
 
   function draw(world: CanopyWorldState, trail: CanopyWorldState[] | undefined,
-    elapsed: number, tickMs: number, time: number, still: boolean) {
+    elapsed: number, tickMs: number, time: number, still: boolean, route: CanopyWorldState[]) {
     if (!view) return;
-    const motion = ruby(world, elapsed, tickMs, time, still, view.yaw, view.elevation);
+    const motion = movement(world, elapsed, tickMs);
+    const t = world.ladybug.action === 'caught' ? elapsed / catchTime : motion.t;
+    const pose = swoopPose(world, route, t, level.hawks, view.elevation);
+    ruby(world, motion, pose, elapsed, tickMs, time, still, view.yaw, view.elevation);
     const bug = world.ladybug;
     const edge = edgeKey({ gx: bug.prevGx, gy: bug.prevGy }, bug.prevDir);
     for (const { key, hinge, rest } of twigs) {
@@ -94,14 +98,22 @@ export function createScene(level: CanopyLevelSpec) {
       const point = level.berrySigns[i];
       sign.visible = Math.hypot(point.gx - motion.x, point.gy - motion.z) > .43;
     });
-    const clock = Math.max(0, world.tick - 1 + (world.failReason === 'hawk' ? 0 : motion.t));
-    for (const bird of birds) bird(clock);
+    for (const bird of birds) bird(world, motion.t, pose, view);
     particles(world, trail, elapsed, tickMs, time, view.unit);
+    // Follow the lift only when the owl would leave the top of the frame.
+    const camera = view.camera;
+    if (pose?.caught) {
+      const top = view.project(bug, 1.72 + pose.lift).y;
+      const offset = Math.max(0, view.height * .07 - top) * pose.strike;
+      const height = (camera.top - camera.bottom) * view.unit;
+      if (offset) camera.setViewOffset(view.width, height, 0, -offset, view.width, height);
+    }
     // Decorations share the camera, but never occlude a playable surface.
     renderer.clear();
     renderer.render(surroundings, view.camera);
     renderer.clearDepth();
     renderer.render(scene, view.camera);
+    if (camera.view?.enabled) camera.clearViewOffset();
     dirty = false;
   }
 

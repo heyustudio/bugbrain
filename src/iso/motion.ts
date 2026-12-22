@@ -8,8 +8,17 @@ export function smooth(x: number) {
 }
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 export const fallTime = 950;
+export const catchTime = 960;
 export const snapTime = fallTime * .46;
 export const biteTime = .56;
+
+// Terminal animations can finish after playback stops. Seeking should
+// land at their final pose even at 4x speed.
+export function animationDuration(world: CanopyWorldState, tickMs: number) {
+  if (world.ladybug.action === 'fall') return fallTime;
+  if (world.ladybug.action === 'caught') return catchTime;
+  return tickMs;
+}
 
 export function contact(world: CanopyWorldState): GridPoint {
   const bug = world.ladybug;
@@ -22,7 +31,7 @@ export function contact(world: CanopyWorldState): GridPoint {
 export function movement(world: CanopyWorldState, elapsed: number, tickMs: number) {
   const bug = world.ladybug;
   const fall = bug.action === 'fall';
-  const t = clamp01(elapsed / (fall ? fallTime : tickMs));
+  const t = clamp01(elapsed / animationDuration(world, tickMs));
   const turn = bug.action === 'turnL' ? -1 : bug.action === 'turnR' ? 1 : 0;
   const bonk = bug.action === 'bonk' ? Math.sin(Math.PI * t) : 0;
   const stride = fall ? smooth(t / .41) : turn ? smooth(t) : t - Math.sin(2 * Math.PI * t) * .042;

@@ -5,6 +5,7 @@ import { CanopyWorldState, GridPoint } from '../game/types';
 import { expressionMap, wingCases } from './face';
 import { clamp01, footPhase, lerp, movement, smooth } from './motion';
 import { bone, group, oval, paint, part } from './shapes';
+import type { SwoopPose } from './swoop';
 
 const up = new Vector3(0, 1, 0);
 const size = .347;
@@ -41,9 +42,10 @@ function legs(root: Object3D, material: Material, heightAt: HeightAt) {
     };
   });
 
-  return (world: CanopyWorldState, motion: ReturnType<typeof movement>, crouch: number,
+  return (world: CanopyWorldState, motion: ReturnType<typeof movement>, pose: SwoopPose,
     cheer: number, step: boolean) => {
     const { ladybug: bug } = world;
+    const { duck = 0, carry = 0, t = 0 } = pose ?? {};
     const { x, z, stride, heading, turn, rotation, startHeading, destination, drop } = motion;
     for (const leg of joints) {
       const { lift, travel } = step ? footPhase(stride, leg.tripod, turn ? 4 : 6) : { lift: 0, travel: 1 };
@@ -51,11 +53,14 @@ function legs(root: Object3D, material: Material, heightAt: HeightAt) {
       const foot = leg.foot.position.copy(leg.rest).applyAxisAngle(up, angle);
       foot.x += lerp(bug.prevGx, destination.gx, travel) - x;
       foot.z += lerp(bug.prevGy, destination.gy, travel) - z;
-      const height = drop ? undefined : heightAt(foot.x + x, foot.z + z);
+      const height = drop || carry ? undefined : heightAt(foot.x + x, foot.z + z);
       if (height !== undefined) foot.y += height - root.position.y;
       foot.applyAxisAngle(up, -heading);
       foot.y += lift * .084 + (leg.row === 0 ? cheer * .22 : 0);
-      foot.z *= 1 - crouch * .15;
+      if (carry) {
+        foot.y -= (.08 + .06 * Math.sin(t * 35 + leg.row * 2)) * carry;
+        foot.x += .074 * Math.sin(t * 29 + leg.side) * carry;
+      }
       if (world.snappedTwig) {
         // Close each foot around the twig when it leaves the wide surface.
         // Use its own travel so a planted foot stays pinned.
@@ -70,7 +75,7 @@ function legs(root: Object3D, material: Material, heightAt: HeightAt) {
         foot.z *= 1 + drop * .23;
       }
       const joint = leg.base.clone();
-      joint.y -= crouch * .074;
+      joint.y -= duck * .068;
       const knee = joint.clone().lerp(foot, .56);
       knee.y += .053 + lift * .035;
       knee.z += leg.side * .041;
@@ -95,14 +100,14 @@ export function ladybug(parent: Object3D, heightAt: HeightAt) {
   oval(head, face.material, 0, 0, 0, .685, .748, .82, 40);
   const antennae = feelers(head, black);
 
-  return (world: CanopyWorldState, elapsed: number, tickMs: number, time: number, still: boolean, yaw: number, elevation: number) => {
+  return (world: CanopyWorldState, m: ReturnType<typeof movement>, pose: SwoopPose,
+    elapsed: number, tickMs: number, time: number, still: boolean, yaw: number, elevation: number) => {
     const bug = world.ladybug;
-    const m = movement(world, elapsed, tickMs);
     const { x, y, z, heading, t, turn, bonk, drop } = m;
     const walking = bug.action === 'walk' || bug.action === 'fall';
     const alive = world.status !== 'failed';
     const caught = bug.action === 'caught';
-    const tuck = bug.tucked ? smooth(t * 5) : 0;
+    const { duck: tuck = 0, lift = 0, warning = 0 } = pose ?? {};
     const eating = world.ateAphidThisTick;
     const bite = eating ? smooth((t - .28) * 3) * smooth((1 - t) * 3) : 0;
     const cheer = world.status === 'won' ? smooth((elapsed - (walking ? tickMs * .68 : 0)) / 165) : 0;
@@ -112,23 +117,25 @@ export function ladybug(parent: Object3D, heightAt: HeightAt) {
 
     root.visible = drop < 1;
     const lip = world.failReason === 'fall' ? heightAt(x, z) ?? -.27 : 0;
-    root.position.set(x, y + lip, z);
+    root.position.set(x, y + lip + lift, z);
+    root.rotation.order = 'YXZ';
     root.rotation.y = heading;
+    root.rotation.x = .13 * lift * Math.sin(21 * (pose?.t ?? 0));
     shell.position.set(bonk * .041, -.028 - .067 * tuck - .026 * bite + .035 * cheer, 0);
     shell.rotation.z = -.073 * bite - .14 * bonk - .91 * smooth(drop * 2) + .12 * cheer - Math.min(.084, m.breakAngle);
     shell.rotation.x = turn * -.11 * Math.sin(t * Math.PI);
-    head.position.set(.68 - tuck * .255, .875 - .092 * bite - .077 * tuck + .04 * cheer, 0);
+    head.position.set(.68 - tuck * .19, .875 - .092 * bite - .19 * tuck + .04 * cheer, 0);
     const viewer = yaw - Math.PI / 2 - heading;
     const glance = Math.sin(viewer) * smooth(Math.cos(viewer) * 2.4);
     head.rotation.order = 'YXZ';
     head.rotation.y = glance * (.55 - bite * .3) - .058 * look + .28 * turn * Math.sin(t * Math.PI);
-    head.rotation.z = .15 + .5 * elevation + .126 * Number(startle) + .21 * cheer - .16 * bite + .028 * look;
-    const expression = cheer > .25 ? 'grin' : tuck ? 'hide' : startle ? 'surprise' :
+    head.rotation.z = .15 + .5 * elevation + .126 * Number(startle) + .21 * cheer - .16 * bite + .028 * look
+      + .36 * warning - .26 * lift - .27 * tuck;
+    const expression = cheer > .25 ? 'grin' : tuck ? 'hide' : startle || (warning > .6 && !eating) ? 'surprise' :
       bonk > .25 ? 'brace' : eating && t > .36 ? t < .72 ? 'bite' : 'chew' : blink ? 'blink' : 'look';
     face.set(expression);
-    antennae(time, tuck * 1.65 - bonk * .55 + (startle ? .32 : 0) - bite * .3);
-    gait(world, m, tuck, cheer, walking || !!turn);
-    return m;
+    antennae(time, tuck * 1.28 - bonk * .55 + (startle ? .32 : 0) - bite * .3);
+    gait(world, m, pose, cheer, walking || !!turn);
   };
 }
 
