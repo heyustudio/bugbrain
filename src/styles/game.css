@@ -234,3 +234,29 @@
   padding: .3em 1em;
   border-radius: 2em;
 }
+.game .forest { transition: opacity .2s; }
+.game.expanded .forest { opacity: .18; pointer-events: none; }
+.game.expanded .catch { opacity: 0; pointer-events: none; }
+.game.expanded .deck {
+  left: 50%;
+  right: auto;
+  translate: -50%;
+  width: min(96vw, 1200px);
+  height: calc(100dvh - var(--top) - var(--control) * 1.05 - var(--deck-b) - 18px);
+  grid-template-columns: 1fr var(--run) 1fr;
+  grid-template-rows: minmax(0, 1fr) var(--run);
+  gap: max(8px, 1.4vh) var(--gap);
+  z-index: 2;
+}
+.game.expanded .frame { grid-area: 1 / 1 / 2 / -1; }
+.game.expanded .edit-actions { flex-direction: row; grid-area: 2 / 1; }
+.game.expanded .go { grid-area: 2 / 2; }
+.game.expanded .run-actions { grid-area: 2 / 3; }
+.game.expanded .meter, .game.expanded .outcome {
+  bottom: auto;
+  top: 8px;
+  left: 50%;
+  translate: -50% 0;
+  z-index: 6;
+  max-width: min(92vw, 550px);
+}

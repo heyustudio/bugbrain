@@ -26,11 +26,10 @@ interface BoardProps {
   solved: boolean;
   onToggle: () => void;
   onReset: () => void;
+  expanded: boolean;
+  onExpand: () => void;
   undo?: () => void;
   resetBoard?: () => void;
-  step: () => void;
-  speed: number;
-  onSpeed: () => void;
 }
 
 type Board = ReturnType<typeof useBoard>;
@@ -90,8 +89,8 @@ function Wires({ editor, level, world }: { editor: Board; level: CanopyLevelSpec
   );
 }
 
-function Tile({ piece, editor, world, simple }: {
-  piece: Piece; editor: Board; world: CanopyWorldState; simple: boolean;
+function Tile({ piece, editor, world }: {
+  piece: Piece; editor: Board; world: CanopyWorldState;
 }) {
   const { source, target, selected, handlers } = editor;
   const { node, x, y, width, height } = piece;
@@ -112,7 +111,7 @@ function Tile({ piece, editor, world, simple }: {
         className={`tile ${node.kind} ${lit ? 'lit' : ''}`} {...handlers({ kind: 'socket', port })}
         aria-label={label + (node.kind === 'input' ? ' sensor' : ' action')} aria-pressed={source?.id === port.id}>
         <Symbol kind={node.key!}/>
-        <span {...studProps(port)}>{!simple && node.kind === 'input' && !!value && <Sparks value={value}/>}</span>
+        <span {...studProps(port)}>{node.kind === 'input' && !!value && <Sparks value={value}/>}</span>
       </button>
     );
   }
@@ -131,7 +130,7 @@ function Tile({ piece, editor, world, simple }: {
 }
 
 export function CircuitBoard({ brain, level, world, signals, onEdit, onPreview, onPause, onToggle, playing, onReset,
-  undo, resetBoard, speed, step, onSpeed, hint, dismissHint, solved }: BoardProps) {
+  expanded, onExpand, undo, resetBoard, hint, dismissHint, solved }: BoardProps) {
   const editor = useBoard(brain, onEdit, onPreview, world.tick);
   const { layout, board, selected, clear, handlers } = editor;
   const cue = solved ? { action: 'run' as const } : nextHint(level, brain);
@@ -150,7 +149,7 @@ export function CircuitBoard({ brain, level, world, signals, onEdit, onPreview, 
           onPointerDown={e => { if (e.target === board.current) clear(); }}>
           <Wires editor={editor} level={level} world={signals}/>
           {layout.pieces.map(piece =>
-            <Tile key={piece.node.id} piece={piece} editor={editor} world={signals} simple={level.index === 1}/>
+            <Tile key={piece.node.id} piece={piece} editor={editor} world={signals}/>
           )}
           {showHand && <Guide hint={cue} layout={layout}/>}
           {selected &&
@@ -158,6 +157,10 @@ export function CircuitBoard({ brain, level, world, signals, onEdit, onPreview, 
               target={(hint || tutorial) && cue.action === 'adjust' && cue.part.id === selected.id ? cue.value : undefined}
               commit={editor.commit} preview={editor.setPreview}/>}
         </div>
+        <Round className="expand-btn" icon={expanded ? 'collapse' : 'expand'}
+          label={expanded ? 'Shrink board' : 'Expand board'}
+          data-testid="expand-board-btn" aria-pressed={expanded}
+          onClick={() => { clear(); onExpand(); }}/>
       </div>
       {hint && !selected && <HintBubble hint={cue} level={level} dismiss={dismissHint}/>}
       <div className="edit-actions" onPointerDownCapture={onPause}>
@@ -173,13 +176,9 @@ export function CircuitBoard({ brain, level, world, signals, onEdit, onPreview, 
         data-testid="play-pause-btn" label={go} tone={failed || playing ? 'gold' : 'green'}
         icon={failed ? 'restart' : playing ? 'pause' : 'play'} onClick={() => { clear(); onToggle(); }}/>
       <div className="run-actions">
-        {running ? <>
+        {running ? (
           <Round icon="restart" label="Reset" data-testid="reset-btn" onClick={onReset}/>
-          {!playing && <Round icon="step" label="Step" data-testid="step-btn" onClick={step}/>}
-          <Round label={`Speed ${speed}×`} className="speed" onClick={onSpeed}>
-            {Array.from({ length: Math.log2(speed) + 1 }, (_, i) => <Icon key={i} name="play"/>)}
-          </Round>
-        </> : <>
+        ) : <>
           {undo && <Round icon="undo" label="Undo" data-testid="undo-btn" onClick={undo}/>}
           {resetBoard && <Round icon="bin" label="Reset board" data-testid="reset-board-btn" onClick={() => { clear(); resetBoard(); }}/>}
         </>}

@@ -51,7 +51,7 @@ export function Puzzle({ level, saved, chapterCleared, onEdit, onWin, onMap, onN
   const [run, setRun] = useState(() => ({ tick: 0, changedAt: performance.now(), soundAt: 0 }));
   const [preview, setPreview] = useState<number>();
   const [playing, setPlaying] = useState(false);
-  const [speed, setSpeed] = useState(1);
+  const [expanded, setExpanded] = useState(false);
   const [panel, setPanel] = useState<'menu' | 'victory' | null>(null);
   const [hint, setHint] = useState(false);
   const world = route[preview ?? run.tick];
@@ -59,7 +59,7 @@ export function Puzzle({ level, saved, chapterCleared, onEdit, onWin, onMap, onN
   const scene = trail?.[0] ?? world;
   const won = preview === undefined && world.status === 'won';
   const failed = preview === undefined && world.status === 'failed';
-  const tickMs = 480 / speed;
+  const tickMs = 480;
   const active = playing && !panel && preview === undefined;
 
   function reset() {
@@ -126,6 +126,7 @@ export function Puzzle({ level, saved, chapterCleared, onEdit, onWin, onMap, onN
     if (won) return;
     if (failed) { reset(); return; }
     if (!brain.wires.length) { setHint(true); return; }
+    if (!playing) setExpanded(false);
     setPlaying(!playing);
     if (!playing) step();
   }
@@ -153,6 +154,7 @@ export function Puzzle({ level, saved, chapterCleared, onEdit, onWin, onMap, onN
       if (e.key === 'Escape') {
         e.preventDefault();
         if (hint) setHint(false);
+        else if (expanded) setExpanded(false);
         else setPanel('menu');
       } else if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
         e.preventDefault();
@@ -175,7 +177,7 @@ export function Puzzle({ level, saved, chapterCleared, onEdit, onWin, onMap, onN
   });
 
   return (
-    <main className={`scene game ${winding ? 'advanced' : 'simple'}`} data-puzzle={level.index}>
+    <main className={`scene game ${winding ? 'advanced' : 'simple'} ${expanded ? 'expanded' : ''}`} data-puzzle={level.index}>
       <IsometricStage world={scene} route={trail ?? route} trail={trail} level={level} tickMs={tickMs} changedAt={run.changedAt} paused={!!panel}
         limit={brain.wires.length && !won ? route.length - 1 : 0} scrubbing={preview !== undefined}
         onScrub={tick => { setPlaying(false); setPreview(tick); }}
@@ -203,8 +205,8 @@ export function Puzzle({ level, saved, chapterCleared, onEdit, onWin, onMap, onN
           hint={hint} dismissHint={() => setHint(false)} solved={route.at(-1)?.status === 'won'}
           onEdit={edit} onPreview={setTrial} onPause={() => setPlaying(false)}
           playing={playing} onToggle={toggle} onReset={reset}
-          undo={history.length ? undo : undefined} resetBoard={dirty ? resetBoard : undefined}
-          step={step} speed={speed} onSpeed={() => setSpeed(speed === 4 ? 1 : speed * 2)}/>
+          expanded={expanded} onExpand={() => { sfx.click(); setExpanded(e => !e); }}
+          undo={history.length ? undo : undefined} resetBoard={dirty ? resetBoard : undefined}/>
       </section>
       {panel === 'menu' && <Pause level={level} onResume={() => setPanel(null)} onMap={onMap}
         onRestart={() => dirty ? resetBoard() : reset()} onSound={onSound} muted={muted}/>}
