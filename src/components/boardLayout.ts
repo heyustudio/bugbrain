@@ -65,6 +65,7 @@ export function boardLayout({ nodes, wires }: BrainGraph, { width, height }: Siz
     const b = sockets.get(portKey(link.toNode, link.toPort));
     if (a && b) curves.set(link.id, wireCurve(a, b, a.node.id === b.node.id, height));
   }
+  placeWireLabels(curves, pieces, stud);
   return { pieces, sockets, curves, stud, large, height };
 }
 
@@ -117,14 +118,25 @@ export function nearest(pieces: Piece[], source: Socket, point: Point) {
   return best;
 }
 
+function cubic(a: Point, c: Point, d: Point, b: Point) {
+  const point = (t: number) => {
+    const s = 1 - t;
+    return {
+      x: s ** 3 * a.x + 3 * s * s * t * c.x + 3 * s * t * t * d.x + t ** 3 * b.x,
+      y: s ** 3 * a.y + 3 * s * s * t * c.y + 3 * s * t * t * d.y + t ** 3 * b.y,
+    };
+  };
+  return {
+    path: `M${a.x} ${a.y} C${c.x} ${c.y} ${d.x} ${d.y} ${b.x} ${b.y}`,
+    point, ...point(.5),
+  };
+}
+
 export function wireCurve(a: Point, b: Point, loop = false, height?: number) {
   if (loop) {
     const r = (a.x - b.x) / 2;
     const dy = r * (a.y < r * 2.6 ? 2.92 : -2.92);
-    return {
-      path: `M${a.x},${a.y} c${r * 1.5},${dy} ${-3.5 * r},${dy} ${-2 * r},0`,
-      x: a.x - r, y: a.y + dy * .75,
-    };
+    return cubic(a, { x: a.x + 1.5 * r, y: a.y + dy }, { x: b.x - 1.5 * r, y: b.y + dy }, b);
   }
   // On small screens the two socket hit areas can cover nearly all of a
   // short connection. Bow it into free space so the midpoint stays tappable.
@@ -133,8 +145,37 @@ export function wireCurve(a: Point, b: Point, loop = false, height?: number) {
   const bend = height && gap < 57 && Math.abs(b.y - a.y) < 24
     ? (midY < height * .5 ? -1 : 1) * Math.min(32, (57 - gap) * 1.4) : 0;
   const dx = Math.max(14, Math.abs(b.x - a.x) * .41);
-  return {
-    path: `M${a.x} ${a.y} C${a.x + dx} ${a.y + bend} ${b.x - dx} ${b.y + bend} ${b.x} ${b.y}`,
-    x: (a.x + b.x) / 2, y: midY + .75 * bend,
-  };
+  return cubic(a, { x: a.x + dx, y: a.y + bend }, { x: b.x - dx, y: b.y + bend }, b);
+}
+
+// The weight badge and the teaching hand need the same clear place to tap.
+// A geometric midpoint can land inside a neuron or right at a crossing.
+function placeWireLabels(curves: Map<string, ReturnType<typeof wireCurve>>, pieces: Piece[], stud: number) {
+  const radius = clamp(stud * .87, 11, 21);
+  const obstacles = pieces.flatMap(p => [
+    ...p.sockets.map(s => ({ ...s, radius: stud / 2 + 7 })),
+    ...(p.node.fixed ? [] : [{ x: p.x, y: p.y, radius: p.width / 2 + 4 }]),
+  ]);
+  const samples = Array.from(curves.values(), curve => ({
+    curve, points: Array.from({ length: 25 }, (_, i) => curve.point(i / 24)),
+  }));
+  for (const { curve, points } of samples) {
+    let best = -Infinity;
+    for (let i = 4; i <= 20; i++) {
+      const p = points[i];
+      let gap = radius + 6;
+      for (const o of obstacles) gap = Math.min(gap, Math.hypot(p.x - o.x, p.y - o.y) - o.radius);
+      for (const other of samples) {
+        if (other.curve === curve) continue;
+        for (const q of other.points) gap = Math.min(gap, Math.hypot(p.x - q.x, p.y - q.y));
+      }
+      const score = gap - Math.abs(i - 12) * .7;
+      if (score > best) {
+        best = score;
+        curve.x = p.x;
+        curve.y = p.y;
+      }
+    }
+    obstacles.push({ x: curve.x, y: curve.y, radius: radius * 1.3 });
+  }
 }

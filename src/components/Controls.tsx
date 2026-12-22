@@ -1,6 +1,10 @@
 import type { ButtonHTMLAttributes, CSSProperties } from 'react';
+import { CHAPTER_STARS } from '../game/progress';
 
 const glyphs = {
+  book: <path d="M12 7Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 2v13" strokeWidth="2.2"/>,
+  lock: <><path d="M6.8 11V8a5.2 5.2 0 0 1 10.4 0v3"/><rect x="4" y="10" width="16" height="11" rx="3" fill="currentColor" strokeWidth="1"/></>,
+  skip: <path d="m5 5 10 7-10 7zM19 5v14" strokeWidth="3.2" fill="currentColor"/>,
   play: <path d="M6 4.9c0-1.6 1.4-2.3 2.8-1.6l12 7.1q2.1 1.5 0 3.2l-12 7.1C7.4 21.4 6 20.8 6 19Z" fill="currentColor" strokeWidth="1.2" />,
   pause: <path d="M7.5 5v14m9-14v14" strokeWidth="5.7" />,
   restart: <path d="M3.3 10A8.6 8.6 0 1 1 5 17M3 4v6h6" />,
@@ -52,6 +56,15 @@ export function Stars({ count }: { count: number }) {
   return (
     <span role="img" aria-label={`${count} of 3 stars`} className="stars">
       {[1, 2, 3].map(i => <span key={i} className={count >= i ? 'earned' : ''}><Icon name="star" /></span>)}
+    </span>
+  );
+}
+
+export function StarTally({ total }: { total: number }) {
+  return (
+    <span className={`tally${total === CHAPTER_STARS ? ' full' : ''}`} role="img"
+      aria-label={`${total} of ${CHAPTER_STARS} stars on the oak`}>
+      <Icon name="star"/>{total}/{CHAPTER_STARS}
     </span>
   );
 }

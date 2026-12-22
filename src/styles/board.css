@@ -188,7 +188,7 @@
   stroke-linecap: round;
   fill: none;
 }
-.link .hit { stroke: transparent; stroke-width: max(26px, calc(var(--cable) * 2.9)); }
+.wiring .hit { stroke: transparent; stroke-width: max(26px, calc(var(--cable) * 2.9)); pointer-events: stroke; cursor: pointer; }
 .link .outline { stroke: var(--edge); stroke-width: calc(var(--cable) + 4px); }
 .link.chosen .outline, .link:focus-visible .outline { stroke: white; }
 .link .glint { stroke: var(--shine); stroke-width: calc(var(--cable) * .33); transform: translateY(-1px); }

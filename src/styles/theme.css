@@ -100,12 +100,12 @@ img, svg { display: block; -webkit-user-drag: none; }
 .round.gold { color: #793716; }
 .round.gold .icon { filter: drop-shadow(0 .055em #ffd76f); }
 @media (hover: hover) {
-  .round:hover:enabled, .start:hover, .stop:hover .marker {
+  .round:hover:enabled, .start:hover, .stop:enabled:hover .marker {
     scale: 1.07;
     filter: var(--drop) brightness(1.09);
   }
 }
-.round:active:enabled, .start:active, .stop:active .marker { scale: .92; }
+.round:active:enabled, .start:active, .stop:enabled:active .marker { scale: .92; }
 .home .illustration, .home .illustration img { position: absolute; inset: 0; width: 100%; height: 100%; }
 .home .illustration {
   animation: arrive 1.6s cubic-bezier(.19,.76,.26,1) both;
@@ -220,33 +220,6 @@ img, svg { display: block; -webkit-user-drag: none; }
   .brand { top: 19%; width: 43dvh; }
   .start { top: 85%; }
 }
-.trail { position: absolute; inset: 0; background: url('/assets/forest/map.webp') center/100% 100%; }
-.stop {
-  position: absolute;
-  left: var(--x);
-  top: var(--y);
-  translate: -50% -50%;
-  border-radius: 50%;
-  animation: pop .48s var(--delay) both;
-  --size: min(10.6vw, 17.5dvh, 190px);
-}
-.marker {
-  width: var(--size);
-  height: calc(1.04 * var(--size));
-  padding-bottom: .18em;
-  font-size: calc(.55 * var(--size));
-  text-shadow: var(--shadow);
-  -webkit-text-stroke: .075em #632d09;
-  paint-order: stroke fill;
-}
-.current .marker { filter: var(--drop) drop-shadow(0 0 15px #fff791); }
-.scout {
-  width: 63%;
-  position: absolute;
-  left: 10%;
-  bottom: 87%;
-  filter: drop-shadow(0 .04em .03em #35160987);
-}
 .stars { display: flex; justify-content: center; align-items: center; }
 .stars > span {
   color: #653007;
@@ -259,13 +232,6 @@ img, svg { display: block; -webkit-user-drag: none; }
 .stars .icon { stroke: #ffc95b; }
 .stars .earned { background: url('/assets/forest/star.webp') center / contain no-repeat; }
 .stars .earned svg { visibility: hidden; }
-.marker .stars { position: absolute; top: 76%; font-size: .61em; }
-.marker .stars span:nth-child(2) { translate: 0 12%; }
-@media (max-aspect-ratio: 1/1) {
-  .trail { background-image: url('/assets/forest/map-tall.webp'); }
-  .stop { left: var(--tx); top: var(--ty); --size: min(12dvh, 22vw); }
-  .stop:last-child .scout { left: -44%; bottom: 36%; }
-}
 .hud {
   position: absolute;
   top: 0;
@@ -299,9 +265,13 @@ img, svg { display: block; -webkit-user-drag: none; }
   text-shadow: 0 .065em #240c00;
 }
 .tally .icon { width: 1.3em; height: 1.3em; color: transparent; background: url('/assets/forest/star.webp') center/contain no-repeat; }
-@media (max-width: 380px) {
-  .map .hud h1 { left: 45%; font-size: 6.3vw; }
+.tally.full {
+  background: linear-gradient(#fff79f, #ffc63b 48%, #f59318 52%, #ffcd41);
+  color: #6d3005;
+  text-shadow: 0 1px #fff0ab;
+  box-shadow: 0 0 0 2px #fff9b2, 0 0 .8em #ffc328bd, 0 .14em .12em #4b2209;
 }
+.tally.full .icon { filter: drop-shadow(0 1px 2px #964b00); }
 dialog {
   position: fixed;
   padding: 0;

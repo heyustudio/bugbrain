@@ -28,7 +28,10 @@ export function frameTerrain(terrain: Terrain, width: number, height: number, fo
   const trunkRoom = .86;
   const horizontal = right - left + 1.72 + trunkRoom;
   const topRoom = Math.min(86, Math.max(20, height * .13));
-  const available = Math.max(1, height - topRoom);
+  // Leave room below the last branch for a one-line tip. Keep this gap
+  // while playing so dismissing the tip never moves the route.
+  const bottomRoom = Math.min(54, height * .12);
+  const available = Math.max(1, height - topRoom - bottomRoom);
   const slope = (available * horizontal / width - 1.36) / Math.max(1, front - back + .8);
   const elevation = Math.asin(Math.max(straight ? .26 : .34, Math.min(.74, slope)));
   const vertical = (front - back + .85) * Math.sin(elevation) + 1.48 * Math.cos(elevation);
@@ -37,8 +40,9 @@ export function frameTerrain(terrain: Terrain, width: number, height: number, fo
   // Extra space below the camera lets the trunk reach behind the controls.
   // It doesn't change the fitted view or the pixel positions of the path.
   const canvasHeight = height + foreground;
+  const centerY = topRoom + available / 2;
   const camera = new OrthographicCamera(-width / (2 * unit), width / (2 * unit),
-    (height / 2 + topRoom / 2) / unit, -(height / 2 - topRoom / 2 + foreground) / unit, .01, 2 * (horizontal + vertical + 20));
+    centerY / unit, (centerY - canvasHeight) / unit, .01, 2 * (horizontal + vertical + 20));
   const midX = (left + right - trunkRoom) / 2, midZ = (back + front) / 2;
   const center = new Vector3(midX * cos + midZ * sin, .18, midZ * cos - midX * sin);
   camera.position.set(sin * Math.cos(elevation), Math.sin(elevation), cos * Math.cos(elevation))

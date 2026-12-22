@@ -12,7 +12,7 @@ export function advance(p: GridPoint, dir: Direction, distance = 1): GridPoint {
 
 export type Exit = 'solid' | 'edge';
 
-type Layout = CanopyLayout & Partial<Pick<CanopyLevelSpec, 'start' | 'aphids' | 'berrySigns'>>;
+type Layout = CanopyLayout & Partial<Pick<CanopyLevelSpec, 'start' | 'aphids' | 'berrySigns' | 'dewSigns' | 'nest'>>;
 
 export function compileTerrain(layout: Layout) {
   const cells = new Map<string, GridPoint>();
@@ -25,7 +25,7 @@ export function compileTerrain(layout: Layout) {
     cells.set(cellKey(tile), tile);
   }
   if (!cells.size) throw new Error('Missing terrain');
-  const actors = [layout.start, ...(layout.aphids ?? []), ...(layout.berrySigns ?? [])];
+  const actors = [layout.start, layout.nest, ...(layout.aphids ?? []), ...(layout.berrySigns ?? []), ...(layout.dewSigns ?? [])];
   for (const point of actors) {
     if (point && !occupied(point)) throw new Error(`Missing ground at ${cellKey(point)}`);
   }

@@ -2,7 +2,9 @@ import { AbstractionChipKind, BrainGraph, countPlaceableNodes } from '../engine/
 import { CHAPTER_1_LEVELS } from './levels';
 import { CanopyLevelSpec } from './types';
 
-interface LevelRecord {
+export const CHAPTER_STARS = CHAPTER_1_LEVELS.length * 3;
+
+export interface LevelRecord {
   solved: boolean;
   bestBlocks: number;
   bestTicks: number;
@@ -15,36 +17,67 @@ export interface Campaign {
   brains: Record<string, BrainGraph>;
   chips: AbstractionChipKind[];
   muted: boolean;
+  /** One-based, just like the numbers on the oak. */
+  unlockedIndex: number;
+  skipped: string[];
+  storySeen: boolean;
+  reunionSeen: boolean;
 }
 
-// Keep the chapter's existing saves, including unfinished circuits.
-const keys = { progress: 'bugbrain_v2_progress', brains: 'bugbrain_v2_brains', chips: 'bugbrain_v2_chips', muted: 'bugbrain_v2_muted' };
-
-function read<T>(key: string, fallback: T): T {
+function read<T>(key: keyof Campaign, fallback: T): T {
   try {
-    return JSON.parse(localStorage.getItem(key) ?? 'null') ?? fallback;
+    return JSON.parse(localStorage.getItem('bugbrain_v2_' + key) ?? 'null') ?? fallback;
   } catch {
     return fallback;
   }
 }
 
+// The six old saves use stable IDs. Credit their stars wherever those
+// branches moved, without unlocking every new lesson below a late win.
+function frontier(progress: Campaign['progress'], skipped: string[]) {
+  const next = CHAPTER_1_LEVELS.find(l => !progress[l.id]?.solved && !skipped.includes(l.id));
+  return next?.index ?? CHAPTER_1_LEVELS.length;
+}
+
 export function loadCampaign(): Campaign {
+  const progress = read<Campaign['progress']>('progress', {});
+  const savedSkips = read<unknown>('skipped', []);
+  const skipped = CHAPTER_1_LEVELS.filter(l => Array.isArray(savedSkips) &&
+    savedSkips.includes(l.id) && !progress[l.id]?.solved).map(l => l.id);
   return {
-    progress: read(keys.progress, {}),
-    brains: read(keys.brains, {}),
-    chips: read(keys.chips, []),
-    muted: read(keys.muted, false),
+    progress, skipped, unlockedIndex: frontier(progress, skipped),
+    brains: read('brains', {}),
+    chips: read('chips', []),
+    muted: read('muted', false),
+    storySeen: read('storySeen', false),
+    reunionSeen: read('reunionSeen', false),
   };
 }
 
 export function saveChanges(changes: Partial<Campaign>) {
   try {
     for (const key of Object.keys(changes) as (keyof Campaign)[]) {
-      localStorage.setItem(keys[key], JSON.stringify(changes[key]));
+      localStorage.setItem('bugbrain_v2_' + key, JSON.stringify(changes[key]));
     }
   } catch {
     // The game can still be played in memory if storage is unavailable.
   }
+}
+
+export function skipLevel(campaign: Campaign, level: CanopyLevelSpec) {
+  const { progress, unlockedIndex, skipped } = campaign;
+  if (level.index !== unlockedIndex || level.index === CHAPTER_1_LEVELS.length || progress[level.id]?.solved) return;
+  const next = [...skipped, level.id];
+  return { skipped: next, unlockedIndex: frontier(progress, next) };
+}
+
+export function clearLevel(campaign: Campaign, level: CanopyLevelSpec, brain: BrainGraph, ticks: number) {
+  const best = result(level, brain, ticks, campaign.progress[level.id]);
+  const progress = { ...campaign.progress, [level.id]: best };
+  const skipped = campaign.skipped.filter(id => id !== level.id);
+  const chip = level.unlocksChip;
+  const chips = chip && !campaign.chips.includes(chip) ? [...campaign.chips, chip] : campaign.chips;
+  return { progress, skipped, chips, unlockedIndex: frontier(progress, skipped) };
 }
 
 export function result(level: CanopyLevelSpec, brain: BrainGraph, ticks: number, best?: LevelRecord): LevelRecord {
@@ -59,7 +92,7 @@ export function result(level: CanopyLevelSpec, brain: BrainGraph, ticks: number,
 }
 
 export function stars(record?: LevelRecord) {
-  return record?.solved ? 1 + Number(record.parBlocksEarned) + Number(record.parTicksEarned) : 0;
+  return record?.solved ? 1 + Number(!!record.parBlocksEarned) + Number(!!record.parTicksEarned) : 0;
 }
 
 export function totalStars(progress: Campaign['progress']) {

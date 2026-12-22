@@ -78,6 +78,7 @@ describe('Geometry generated from layout data', () => {
     const anchor = plan.deck[0];
     expect(() => compileTerrain({ deck: [] })).toThrow(/Missing terrain/);
     expect(() => compileTerrain({ deck: [anchor, anchor] })).toThrow(/duplicate/);
+    expect(() => compileTerrain({ ...plan, dewSigns: [{ gx: 0, gy: 0 }] })).toThrow(/Missing ground/);
     expect(() => compileTerrain({ ...plan, berrySigns: [{ gx: 0, gy: 0 }] })).toThrow(/Missing ground/);
   });
 });

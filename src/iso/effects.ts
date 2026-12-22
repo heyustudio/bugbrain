@@ -79,11 +79,11 @@ export function effects(parent: Object3D, maxTicks: number) {
 
     sparks.mesh.count = 0;
     const win = world.status === 'won';
-    const burst = win || world.ateAphidThisTick || world.berryTriggered;
+    const burst = win || world.ateAphidThisTick || world.berryTriggered || world.dewTriggered;
     const age = (elapsed - (world.ladybug.action === 'walk' ? tickMs * biteTime : 0)) / (win ? 710 : 380);
     if (!burst || age < 0 || age >= 1) return;
     const origin = contact(world);
-    sparks.mesh.material.color.setHex(world.berryTriggered ? 0xff5a75 : 0xfff389);
+    sparks.mesh.material.color.setHex(world.dewTriggered ? 0x78ffff : world.berryTriggered ? 0xff5a75 : 0xfff389);
     for (let i = 0; i < 16; i++) {
       const a = i * Math.PI / 8;
       const distance = (.16 + age * (i % 3 + 3) * .16) * (win ? 1.45 : 1);

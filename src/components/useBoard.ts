@@ -1,7 +1,8 @@
-import { KeyboardEvent, PointerEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { KeyboardEvent, PointerEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { sfx } from '../audio/sfx';
 import { BrainGraph, BrainNode, PaletteBlockKind } from '../engine/types';
 import { addBlock, discard, Part, wire } from '../game/circuits';
+import { CanopyLevelSpec } from '../game/types';
 import { boardLayout, nearest, Point, settleBlock, Socket } from './boardLayout';
 
 type Source = Part | { kind: 'socket'; port: Socket } | { kind: 'tray'; tool: PaletteBlockKind };
@@ -25,7 +26,8 @@ function connected(graph: BrainGraph, first: Socket, second: Socket) {
 }
 
 export function useBoard(brain: BrainGraph, onEdit: (graph: BrainGraph) => void,
-  onPreview: (graph?: BrainGraph) => void, tick: number) {
+  onPreview: (graph?: BrainGraph) => void, tick: number, level: CanopyLevelSpec) {
+  const { allowSelfLoop, hintSolution } = level;
   const board = useRef<HTMLDivElement>(null);
   const gesture = useRef<Gesture | null>(null);
   const [size, setSize] = useState({ width: 720, height: 350 });
@@ -34,9 +36,13 @@ export function useBoard(brain: BrainGraph, onEdit: (graph: BrainGraph) => void,
   const [selected, select] = useState<Part>();
   const [preview, setPreview] = useState<BrainGraph>();
   const graph = preview ?? brain;
-  const layout = boardLayout(graph, size);
+  const layout = useMemo(() => boardLayout(graph, size), [graph, size]);
   const source = pending ? layout.sockets.get(pending) : undefined;
-  const target = source && cursor ? nearest(layout.pieces, source, cursor) : undefined;
+  function receiverAt(port: Socket, point: Point) {
+    const end = nearest(layout.pieces, port, point);
+    return allowSelfLoop || end?.node.id !== port.node.id ? end : undefined;
+  }
+  const target = source && cursor ? receiverAt(source, cursor) : undefined;
 
   useLayoutEffect(() => {
     const el = board.current!;
@@ -94,6 +100,11 @@ export function useBoard(brain: BrainGraph, onEdit: (graph: BrainGraph) => void,
   }
 
   function connect(first: Socket, second: Socket) {
+    if (first.node.id === second.node.id && !allowSelfLoop) {
+      sfx.bonk();
+      clear();
+      return;
+    }
     const { existing, next } = connected(brain, first, second);
     if (existing) {
       clear();
@@ -103,7 +114,7 @@ export function useBoard(brain: BrainGraph, onEdit: (graph: BrainGraph) => void,
 
   function tap(item: Source) {
     if (item.kind === 'tray') {
-      const next = addBlock(brain, item.tool);
+      const next = addBlock(brain, item.tool, hintSolution);
       return place(next, next.nodes.at(-1)!.id);
     }
     if (item.kind === 'socket') {
@@ -181,7 +192,7 @@ export function useBoard(brain: BrainGraph, onEdit: (graph: BrainGraph) => void,
     gesture.current = null;
     if (!g.dragged) return tap(g.source);
     if (g.source.kind === 'socket') {
-      const receiver = nearest(layout.pieces, g.source.port, local(e));
+      const receiver = receiverAt(g.source.port, local(e));
       if (receiver) return connect(g.source.port, receiver);
     } else if (g.result) {
       return place(g.result, g.source.kind === 'tray' ? g.addition!.id : g.source.id);

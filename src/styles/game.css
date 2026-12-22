@@ -126,6 +126,18 @@
 .pause-footer button { padding: .35em .2em; }
 .victory .dialog-content { margin-top: clamp(82px, 15dvh, 137px); }
 .victory h2 { margin-bottom: .34em; }
+.victory .tally {
+  position: absolute;
+  left: 2%;
+  top: 0;
+  translate: 0 -38%;
+  font: 400 clamp(16px, 4vmin, 26px)/1 Lilita, sans-serif;
+  animation: pop .36s .69s both;
+}
+.victory .goals { font-size: .92em; margin-top: .44em; }
+.victory .goals span:not(.met) { color: #ffe9d9; }
+.victory .goals .met .icon { color: #ccfc70; }
+.victory small { display: block; margin-top: .34em; }
 .winner {
   position: absolute;
   width: clamp(96px, 17dvh, 160px);
@@ -137,19 +149,25 @@
   animation: pop .48s both;
 }
 .victory .stars { font-size: clamp(58px, 11vmin, 106px); margin: 0 0 .2em; }
-.victory .stars > span { animation: pop .4s .14s both; }
-.victory .stars > span:nth-child(2) { translate: 0 -.09em; animation-delay: .31s; }
-.victory .stars > span:last-child { animation-delay: .48s; }
-.hint {
+dialog .stars > span { animation: pop .4s .14s both; }
+dialog .stars > span:nth-child(2) { translate: 0 -.09em; animation-delay: .31s; }
+dialog .stars > span:last-child { animation-delay: .48s; }
+.teaching, .hint {
   display: flex;
   gap: .45em;
   align-items: center;
   justify-content: center;
   white-space: normal;
-  font-size: clamp(17px, min(4.7vw, 3.7dvh), 32px);
+  text-align: center;
+  text-wrap: balance;
+  font-size: clamp(16px, min(4.5vw, 3.2dvh), 28px);
   width: max-content;
   max-width: 96vw;
   animation-delay: 0s;
+}
+.teaching {
+  background: linear-gradient(#4c2814e8, #301609ed);
+  pointer-events: none;
 }
 .hint .sparks { width: 1.86em; height: 1.52em; }
 .hint .sparks:has(.slots) {
@@ -166,6 +184,7 @@
 @media (max-height: 565px) {
   .victory .dialog-content { margin-top: 24px; }
   .winner { display: none; }
+  .victory .tally { font-size: 16px; left: 2px; }
   .actions, .goals, .text-action { margin-top: .47em; }
   .victory .stars { font-size: min(15dvh, 70px); }
   .actions .large { --control: clamp(48px, 17dvh, 80px); }
@@ -210,9 +229,10 @@
   }
   .game .timeline { bottom: 3%; }
   .game .outcome {
-    bottom: auto;
-    top: calc(var(--rim-max) * .42 + 6px);
-    max-width: calc(100% - var(--rim-max) * 1.1);
+    /* Leave the full board free for the gesture being demonstrated. */
+    left: calc((var(--deck-w) + var(--deck-r) - 100vw) / 2);
+    bottom: 1%;
+    max-width: calc(100vw - var(--deck-w) - var(--deck-r) - 2 * var(--left));
     z-index: 6;
   }
   .game .dial {
@@ -264,10 +284,13 @@
   z-index: 2;
 }
 .game.expanded .outcome {
-  bottom: auto;
-  top: calc(var(--rim-max) * .42 + 6px);
+  bottom: calc(100% + clamp(10px, 1.7dvh, 18px));
   left: 50%;
-  translate: -50% 0;
   z-index: 6;
-  max-width: min(92vw, 550px);
+  max-width: min(calc(100vw - 2 * (var(--hud-control) + var(--pad) + 10px)), 630px);
+  font-size: clamp(14px, min(3.5vw, 3dvh), 24px);
+}
+.game.expanded:has(.outcome) h1 { visibility: hidden; }
+@media (max-width: 360px) {
+  .game .meter { --control: 34px; --knob: 21px; padding-inline: 7px; }
 }

@@ -1,17 +1,21 @@
 # Bug Brain
 
-Wire Ruby’s senses to her feet and help her eat every aphid. **Sunlit Canopy** is a six-level forest puzzle game inspired by Tom Morton’s *Bug Brain* (2000). It runs in a browser with WebGL 2 — **[play it on GitHub Pages](https://heyustudio.github.io/bugbrain/)**.
+One gust sends Ruby tumbling from her family’s nest. In **Climbing Home**, wire her senses to her feet and follow the aphids up the Great Oak. Chapter 1 has 20 puzzles and 60 stars to collect. Inspired by Tom Morton’s *Bug Brain* (2000), the game runs in a browser with WebGL 2. **[Play on GitHub Pages](https://heyustudio.github.io/bugbrain/)**.
 
 ## How to play
 
-- Pick a stop on the forest path. Ruby marks the first unsolved level.
+- Start at the roots. Each clear opens the next branch. Scroll up the oak to see what’s ahead, tap Ruby’s portrait to find her again, or use the book to replay the opening.
 - The blue symbols sense the world. The orange ladybugs walk or turn. Drag between gold dots or tap a pair to connect them.
-- Drag a block by its center to move it. Drag spare parts onto the board to add them.
-- Tap a block or wire to open its slider. Every active blue sensor gives one spark, and each lightning bolt on a neuron is one spark it needs to fire. Gold wires add sparks, pink wires subtract them, and two bolts double the signal. The lit trail previews the route while you adjust the slider.
-- Solid branches carry Ruby safely. An open edge is a drop.
+- Tap the plus sign to add a neuron or drag one onto the board. Drag a block by its center to move it.
+- Tap a block or wire to see its controls. Each active sensor gives one spark. The bolts on a neuron show how many sparks it needs to fire. Gold wires add sparks, pink wires subtract them, and two bolts double the signal. The lit trail previews the route while you adjust the slider.
+- The available weights depend on the puzzle. In Crossroads Filter and Double Sparks, pink wires go into neurons.
+- Solid branches carry Ruby safely. An open edge is a drop. Stay still in an owl’s shadow, even when Ruby needs to turn.
+- A sensor for berries or dew lights up when Ruby stands on the matching landmark. A neuron can remember a spark by sending it back to itself on the next move.
 - Tap Play to run the circuit. Tap the forest for a single step, or drag across it to rewind or advance. The lightbulb demonstrates one move on the board. Use Undo to step back an edit or Reset board to restore the starting circuit.
 
-Each level awards a star for finishing and two more for meeting the block and move targets. The browser saves wiring, best scores and sound preferences.
+Each level awards a star for finishing and one each for meeting the block and move targets. You can earn those stars on different attempts. Pause to see your targets or skip a tough branch. A skip opens the next level without awarding stars. Revisit the skipped stop at any time. Clear the final puzzle to bring Ruby home, then tap the nest to replay the reunion.
+
+The browser saves wiring, best scores, skips, story progress and sound preferences. Returning players keep the stars they earned on the six original puzzles, even where those puzzles have moved up the tree.
 
 ## Keyboard
 
@@ -23,7 +27,9 @@ After installing dependencies, use `npm run dev` for the local app, `npm test` f
 
 ### Level geometry
 
-Each entry in `src/game/levels.ts` defines solid grid cells, actors, goals and scenery. Coordinates run east along positive X and south along positive Y. The four direction indices follow east, south, west and north.
+Each entry in `src/game/levels.ts` defines a branch diagram, sensors, actions, goals and scenery. The arrow gives Ruby’s starting direction. A dot is open air, `#` is bark, `a` is an aphid, `b` is a berry, `d` is dew and `@` is the last aphid in the nest. Coordinates run east along positive X and south along positive Y. The four direction indices follow east, south, west and north.
+
+The optional `starter` adds parts for new lessons. The lightbulb uses `hintSolution` to demonstrate one possible circuit. The simulator awards a win for collecting every aphid with any valid circuit, and the tests play each example to its move and block targets.
 
 `compileTerrain` in `src/game/terrain.ts` builds the lookup used by sensors, movement and scene assembly. In `src/iso`, the renderer traces the exposed cell edges, preserves holes and rounds the bark. One grid step is one world unit. Three.js uses X and Z for the ground and Y for elevation. The camera fits the footprint. Projection and picking use the same camera at any viewport size.
 

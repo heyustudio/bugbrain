@@ -1,7 +1,7 @@
 import { CSSProperties, ReactNode } from 'react';
 import { portKey } from '../engine/brain';
 import { BrainGraph, PaletteBlockKind } from '../engine/types';
-import { nextHint } from '../game/hints';
+import { Hint } from '../game/hints';
 import { CanopyLevelSpec, CanopyWorldState } from '../game/types';
 import { BoardTools, pieceName } from './BoardTools';
 import { Piece, Socket, wireCurve } from './boardLayout';
@@ -23,7 +23,7 @@ interface BoardProps {
   playing: boolean;
   hint: boolean;
   dismissHint: () => void;
-  solved: boolean;
+  cue: Hint;
   onToggle: () => void;
   onReset: () => void;
   expanded: boolean;
@@ -34,9 +34,12 @@ interface BoardProps {
 
 type Board = ReturnType<typeof useBoard>;
 
-function Wires({ editor, level, world }: { editor: Board; level: CanopyLevelSpec; world: CanopyWorldState }) {
+function Wires({ editor, level, world, guided }: {
+  editor: Board; level: CanopyLevelSpec; world: CanopyWorldState; guided?: string;
+}) {
   const { source, cursor, target, selected, graph, layout, handlers } = editor;
   const { sockets, stud } = layout;
+  const hitAreas: ReactNode[] = [];
   const badges: ReactNode[] = [];
   const paths = graph.wires.map(link => {
     const a = sockets.get(portKey(link.fromNode, link.fromPort));
@@ -46,11 +49,14 @@ function Wires({ editor, level, world }: { editor: Board; level: CanopyLevelSpec
     const curve = layout.curves.get(link.id)!;
     const lit = world.trace?.wireTraces[link.id]?.active;
     const picked = selected?.id === link.id;
-    const badge = link.weight !== 1 || (level.index === 3 && !loop);
+    const badge = link.weight !== 1 || (level.showWeightBadges && !loop) || link.id === guided;
     const controls = handlers({ kind: 'wire', id: link.id });
     const classes = `link ${link.weight < 0 ? 'negative' : ''} ${Math.abs(link.weight) === 2 ? 'strong' : ''}
-      ${lit ? 'live' : ''} ${picked ? 'chosen' : ''}`;
+      ${lit ? 'live' : ''} ${picked || guided === link.id ? 'chosen' : ''}`;
 
+    // Keep the generous touch margins behind all visible cords. Otherwise a
+    // nearby wire can steal a tap even when the finger is right on the line.
+    hitAreas.push(<path key={link.id} d={curve.path} className="hit" aria-hidden="true" {...controls}/>);
     if (badge) {
       const r = Math.max(11, Math.min(21, stud * .87));
       badges.push(
@@ -70,7 +76,6 @@ function Wires({ editor, level, world }: { editor: Board; level: CanopyLevelSpec
             controls.onClick({ detail: 0 });
           } else controls.onKeyDown(e);
         }}>
-        <path d={curve.path} className="hit"/>
         <path d={curve.path} className="outline"/>
         <path d={curve.path} className="cord"/>
         <path d={curve.path} className="glint"/>
@@ -80,6 +85,7 @@ function Wires({ editor, level, world }: { editor: Board; level: CanopyLevelSpec
   });
   return (
     <svg className="wiring" width="100%" height="100%" data-testid="circuit-board-svg">
+      {hitAreas}
       {paths}
       {badges}
       {source && cursor && <path className="draw" d={(source.direction === 'out'
@@ -109,7 +115,7 @@ function Tile({ piece, editor, world }: {
     const input = node.kind === 'input' || node.kind === 'bias';
     return (
       <button style={style} data-testid={`node-${node.id}`}
-        className={`tile ${input ? 'input' : node.kind} ${lit ? 'lit' : ''}`} {...handlers({ kind: 'socket', port })}
+        className={`tile ${input ? 'input' : node.kind} ${lit ? 'lit' : ''}`} {...handlers({ kind: 'socket', port })} title={label}
         aria-label={label + (node.kind === 'input' ? ' sensor' : node.kind === 'bias' ? ' input' : ' action')} aria-pressed={source?.id === port.id}>
         <Symbol kind={node.key ?? node.kind}/>
         <span {...studProps(port)}>{input && !!value && <Sparks value={value}/>}</span>
@@ -136,12 +142,18 @@ function Tile({ piece, editor, world }: {
 }
 
 export function CircuitBoard({ brain, level, world, signals, onEdit, onPreview, onPause, onToggle, playing, onReset,
-  expanded, onExpand, undo, resetBoard, hint, dismissHint, solved }: BoardProps) {
-  const editor = useBoard(brain, onEdit, onPreview, world.tick);
+  expanded, onExpand, undo, resetBoard, hint, dismissHint, cue }: BoardProps) {
+  const editor = useBoard(brain, onEdit, onPreview, world.tick, level);
   const { layout, board, selected, clear, handlers } = editor;
-  const cue = solved ? { action: 'run' as const } : nextHint(level, brain);
-  const tutorial = level.index === 1 || (level.index <= 3 && cue.action === 'adjust');
-  const showHand = !editor.source && !selected && !editor.moving && (hint || (!world.tick && tutorial));
+  const tutorial = level.tutorial === 'wire' ||
+    (level.tutorial === 'weight' && (cue.action === 'adjust' || cue.action === 'join' && cue.link.weight < 0)) ||
+    (level.tutorial === 'threshold' && cue.action === 'adjust' && cue.part.kind === 'node') ||
+    (level.tutorial === 'loop' && cue.action === 'join' && cue.link.fromNode === cue.link.toNode);
+  const showHand = !editor.cursor && (!editor.source || cue.action === 'join') && !selected && !editor.moving
+    && (hint || (!world.tick && tutorial));
+  const tip = world.status === 'failed' && cue.action === 'join' ? { ...cue, tip: level.hint } : cue;
+  const guideWire = (cue.action === 'adjust' || cue.action === 'remove') && cue.part.kind === 'wire'
+    ? cue.part.id : undefined;
   const failed = world.status === 'failed';
   const running = world.status === 'running';
   const palette: PaletteBlockKind[] = level.palette;
@@ -153,32 +165,32 @@ export function CircuitBoard({ brain, level, world, signals, onEdit, onPreview, 
         <div ref={board} className={`surface ${layout.large ? 'roomy' : ''}`}
           style={{ '--stud': layout.stud + 'px' } as CSSProperties}
           onPointerDown={e => { if (e.target === board.current) clear(); }}>
-          <Wires editor={editor} level={level} world={signals}/>
+          <Wires editor={editor} level={level} world={signals} guided={showHand ? guideWire : undefined}/>
           {layout.pieces.map(piece =>
             <Tile key={piece.node.id} piece={piece} editor={editor} world={signals}/>
           )}
-          {showHand && <Guide hint={cue} layout={layout}/>}
+          {showHand && <Guide hint={cue} layout={layout} source={editor.source}/>}
         </div>
         <Round className="expand-btn" icon={expanded ? 'collapse' : 'expand'}
           label={expanded ? 'Shrink board' : 'Expand board'}
           data-testid="expand-board-btn" aria-pressed={expanded}
           onClick={() => { clear(); onExpand(); }}/>
       </div>
-      {hint && !selected && <HintBubble hint={cue} level={level} dismiss={dismissHint}/>}
+      {hint && !selected && <HintBubble hint={tip} dismiss={dismissHint}/>}
       {selected &&
         <BoardTools key={selected.id} brain={brain} part={selected} level={level} onEdit={onEdit} onPause={onPause}
           target={(hint || tutorial) && cue.action === 'adjust' && cue.part.id === selected.id ? cue.value : undefined}
-          commit={editor.commit} preview={editor.setPreview}/>}
+          commit={editor.commit} preview={editor.setPreview} onDone={clear}/>}
       <div className="edit-actions" onPointerDownCapture={onPause}>
         {palette.map(tool => (
           <button key={tool} className={`supply ${tool} ${hint && cue.action === 'add' && cue.tool === tool ? 'inviting' : ''}`} {...handlers({ kind: 'tray', tool })}
             aria-label={`Add ${tool}`} data-testid={`add-tool-${tool}`}>
-            <span className="core"><Sparks value={1} slots/></span>
+            <span className="core"><Sparks value={2} slots/></span>
             <Icon name="add"/>
           </button>
         ))}
       </div>
-      <Round className={`go ${(level.index === 1 || hint) && cue.action === 'run' && !world.tick ? 'inviting' : ''}`}
+      <Round className={`go ${(level.tutorial === 'wire' || hint) && cue.action === 'run' && !world.tick ? 'inviting' : ''}`}
         data-testid="play-pause-btn" label={go} tone={failed || playing ? 'gold' : 'green'}
         icon={failed ? 'restart' : playing ? 'pause' : 'play'} onClick={() => { clear(); onToggle(); }}/>
       <div className="run-actions">

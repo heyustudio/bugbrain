@@ -20,17 +20,18 @@ interface Props {
   preview: (graph?: BrainGraph) => void;
   onEdit: (graph: BrainGraph) => void;
   onPause: () => void;
+  onDone: () => void;
   target?: number;
 }
 
-export function BoardTools({ level, brain, part, commit, preview, onEdit, onPause, target }: Props) {
+export function BoardTools({ level, brain, part, commit, preview, onEdit, onPause, onDone, target }: Props) {
   const [position, setPosition] = useState<number>();
   const sliding = useRef(false);
   const node = part.kind === 'node' && brain.nodes.find(n => n.id === part.id);
   const scale = settings(level, brain, part);
   const choices = scale?.values ?? [];
   const index = position ?? (scale ? choices.indexOf(scale.value) : 0);
-  const canLoop = node && node.kind === 'neuron' && level.index >= 5 &&
+  const canLoop = node && node.kind === 'neuron' && level.allowSelfLoop &&
     !brain.wires.some(w => w.fromNode === node.id && w.toNode === node.id);
 
   function finish(i?: number) {
@@ -82,6 +83,7 @@ export function BoardTools({ level, brain, part, commit, preview, onEdit, onPaus
         onClick={() => commit({ ...brain, wires: [...brain.wires, wire(node.id, node.id)] }, 'connect')}/>}
       <Round label={part.kind === 'wire' ? 'Remove wire' : 'Remove block'} icon="bin"
         data-testid={`delete-${part.kind}-btn`} onClick={() => commit(discard(brain, part), 'remove')}/>
+      <Round icon="check" tone="green" label="Done" onClick={onDone}/>
     </div>
   );
 }

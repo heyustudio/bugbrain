@@ -75,6 +75,7 @@ export function sampleSensors(
     branchR: terrain.exit(pose, ((dir + 1) % 4) as Direction) === 'solid' ? 1 : 0,
     skyShadow: isTileUnderHawk(level, gx, gy, tick) ? 1 : 0,
     berrySign: level.berrySigns.some(b => b.gx === gx && b.gy === gy) ? 1 : 0,
+    dewSign: level.dewSigns.some(d => d.gx === gx && d.gy === gy) ? 1 : 0,
   };
 }
 
@@ -101,6 +102,7 @@ export function createInitialWorldState(level: CanopyLevelSpec, terrain = compil
     sensors,
     trace: undefined,
     berryTriggered: false,
+    dewTriggered: false,
     ateAphidThisTick: false,
   };
 }
@@ -190,6 +192,7 @@ export function stepCanopyWorld(
   const nextTick = world.tick + 1;
   const nextSensors = sampleSensors(level, terrain, nextGx, nextGy, nextDir, nextTick);
   const berryTriggered = nextSensors.berrySign === 1 && !sensors.berrySign;
+  const dewTriggered = nextSensors.dewSign === 1 && !sensors.dewSign;
 
   // Win & settle evaluation
   let settleCount = world.settleCount;
@@ -229,6 +232,7 @@ export function stepCanopyWorld(
     sensors: nextSensors,
     trace,
     berryTriggered,
+    dewTriggered,
     ateAphidThisTick,
   };
 
@@ -256,8 +260,8 @@ export function runCanopySimulation(
   return { finalWorld: world, history };
 }
 
-// Skip the unchanging tail of an unsuccessful run. Inspect the whole route
-// first, since a hawk or a feedback loop can keep Ruby still for several beats.
+// Keep one lap of a repeating failure. Inspect the whole route first so a
+// pause under an owl or a change of memory can never cut a solution short.
 export function playback(level: CanopyLevelSpec, brain: BrainGraph): CanopyWorldState[] {
   const { history, finalWorld } = runCanopySimulation(level, brain);
   if (finalWorld.failReason !== 'timeout') return history;
@@ -266,6 +270,14 @@ export function playback(level: CanopyLevelSpec, brain: BrainGraph): CanopyWorld
     if (ladybug.gx !== ladybug.prevGx || ladybug.gy !== ladybug.prevGy || ladybug.dir !== ladybug.prevDir) {
       stop = tick + 3;
     }
+  }
+  const frames = history.map(w => JSON.stringify([
+    w.ladybug, w.eatenAphidIds.length, w.trace?.nodeValues, w.sensors.skyShadow,
+  ]));
+  for (let period = 2; period * 2 <= frames.length; period++) {
+    let repeat = frames.length;
+    while (repeat > period && frames[repeat - 1] === frames[repeat - 1 - period]) repeat--;
+    if (frames.length - repeat >= period) stop = Math.min(stop, repeat + 1);
   }
   if (stop >= finalWorld.tick) return history;
   return [...history.slice(0, stop), { ...history[stop], status: 'failed', failReason: 'timeout' }];
