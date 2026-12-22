@@ -1,4 +1,5 @@
 import { PointerEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { assetUrl, loadSceneModule } from '../assets';
 import { CanopyLevelSpec, CanopyWorldState } from '../game/types';
 import type { createScene } from '../iso/scene';
 import { Pollen } from './Controls';
@@ -78,7 +79,7 @@ export default function IsometricStage({ level, world, route, trail, tickMs, cha
     }
     // The gesture surface is present from the first frame, even if the 3D
     // module is still arriving. An abandoned level must not create a context.
-    import('../iso/scene').then(module => {
+    loadSceneModule().then(module => {
       if (disposed) return;
       scene = module.createScene(level);
       stage.appendChild(scene.canvas);
@@ -98,7 +99,7 @@ export default function IsometricStage({ level, world, route, trail, tickMs, cha
     <div ref={wrap} className={`forest ${limit ? 'can-scrub' : ''}`} data-testid="isometric-stage"
       onPointerDown={start} onPointerMove={scrub} onPointerUp={release}
       onPointerCancel={() => { drag.current = null; onScrub(undefined); }}>
-      <img className="plate" src={`/assets/forest/${level.scenery}.webp`} alt="" draggable={false}/>
+      <img className="plate" src={assetUrl(`assets/forest/${level.scenery}.webp`)} alt="" draggable={false}/>
       <Pollen/>
       {unavailable && <div className="scene-error" role="alert">
         The forest couldn’t load. Check that WebGL 2 is enabled.

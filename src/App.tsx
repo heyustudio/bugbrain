@@ -1,16 +1,53 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { PRELOAD_MANIFEST, preloadAllAssets, PreloadProgress } from './assets';
 import { sfx } from './audio/sfx';
+import { LoadingBar } from './components/LoadingScreen';
 import { Home, LevelMap } from './components/Menu';
 import { Puzzle } from './components/Puzzle';
 import { CHAPTER_1_LEVELS } from './game/levels';
 import { Campaign, loadCampaign, result, saveChanges } from './game/progress';
 
 type Page = 'home' | 'map' | number;
+type BootPhase = 'loading' | 'exiting' | 'ready';
+
+const INITIAL_PROGRESS: PreloadProgress = {
+  loadedWeight: 0,
+  totalWeight: PRELOAD_MANIFEST.reduce((sum, item) => sum + item.weight, 0),
+  ratio: 0,
+  completedCount: 0,
+  totalCount: PRELOAD_MANIFEST.length,
+  heroReady: false,
+  failed: [],
+};
 
 export function App() {
+  const [boot, setBoot] = useState<BootPhase>('loading');
+  const [fromBoot, setFromBoot] = useState(true);
+  const [preload, setPreload] = useState<PreloadProgress>(INITIAL_PROGRESS);
   const [page, setPage] = useState<Page>('home');
   const [campaign, setCampaign] = useState(loadCampaign);
   const { progress, brains, chips, muted } = campaign;
+
+  useEffect(() => {
+    let active = true;
+    void preloadAllAssets({
+      onProgress: next => {
+        if (active) setPreload(next);
+      },
+    });
+    return () => { active = false; };
+  }, []);
+
+  const finishLoading = useCallback(() => {
+    setBoot(prev => (prev === 'loading' ? 'exiting' : prev));
+  }, []);
+
+  useEffect(() => {
+    if (boot !== 'exiting') return;
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const timer = window.setTimeout(() => setBoot('ready'), reduced ? 0 : 400);
+    return () => window.clearTimeout(timer);
+  }, [boot]);
 
   const update = (changes: Partial<Campaign>) => {
     saveChanges(changes);
@@ -19,6 +56,7 @@ export function App() {
 
   function navigate(next: Page) {
     sfx.click();
+    setFromBoot(false);
     setPage(next);
   }
 
@@ -38,7 +76,21 @@ export function App() {
     return () => window.removeEventListener('keydown', goBack);
   }, [page]);
 
-  if (page === 'home') return <Home muted={muted} onSound={toggleSound} onPlay={() => navigate('map')}/>;
+  if (page === 'home') {
+    return (
+      <Home
+        muted={muted}
+        onSound={toggleSound}
+        onPlay={() => navigate('map')}
+        phase={boot}
+        fromBoot={fromBoot}
+        loadingBar={boot !== 'ready'
+          ? <LoadingBar progress={preload} exiting={boot === 'exiting'} onComplete={finishLoading} />
+          : undefined}
+      />
+    );
+  }
+
   if (page === 'map') return <LevelMap progress={progress} onHome={() => navigate('home')} onChoose={navigate}/>;
 
   const level = CHAPTER_1_LEVELS[page];

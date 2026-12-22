@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { assetUrl } from '../assets';
 import { BrainGraph, countPlaceableNodes } from '../engine/types';
 import { CanopyLevelSpec } from '../game/types';
 import { result, stars } from '../game/progress';
@@ -54,7 +55,7 @@ export function Victory({ level, ticks, brain, onReplay, onMap, onNext, chapterC
   return (
     <Dialog title={chapterCleared && !onNext ? 'Canopy clear!' : count === 3 ? 'Perfect!' : 'Well done!'}
       onClose={onReplay} className="victory">
-      <img className="winner" alt="" src="/assets/forest/cheer.webp"/>
+      <img className="winner" alt="" src={assetUrl('assets/forest/cheer.webp')}/>
       <Stars count={count}/>
       {count < 3 && <div className="goals">
         {!earned.parBlocksEarned && <span title="Blocks used">

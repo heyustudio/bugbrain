@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { assetUrl } from '../assets';
 import { sfx } from '../audio/sfx';
 import { BrainGraph } from '../engine/types';
 import { restoreBrain, sameBrain, starterBrain } from '../game/circuits';
@@ -187,7 +188,7 @@ export function Puzzle({ level, saved, chapterCleared, onEdit, onWin, onMap, onN
         <div className="game-tools">
           <div className="catch" data-testid="aphid-counter" role="status"
             aria-label={`${scene.eatenAphidIds.length} of ${level.aphids.length} aphids eaten`}>
-            {level.aphids.map((aphid, i) => <img key={aphid.id} src="/assets/forest/aphid.webp" alt=""
+            {level.aphids.map((aphid, i) => <img key={aphid.id} src={assetUrl('assets/forest/aphid.webp')} alt=""
               className={i < scene.eatenAphidIds.length ? 'collected' : ''}/>)}
           </div>
           <Round label="Hint" icon="bulb" tone="gold" data-testid="open-briefing-btn" onClick={showHint} aria-pressed={hint} disabled={won}/>

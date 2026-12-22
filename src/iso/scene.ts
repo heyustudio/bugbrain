@@ -2,6 +2,7 @@ import {
   DirectionalLight, HemisphereLight, InstancedMesh, Material, Mesh, MeshStandardMaterial, PCFShadowMap,
   Scene, Sprite, Texture, TextureLoader, WebGLRenderer,
 } from 'three';
+import { assetUrl } from '../assets';
 import { compileTerrain } from '../game/terrain';
 import { CanopyLevelSpec, CanopyWorldState } from '../game/types';
 import { aphid, ladybug } from './critters';
@@ -54,7 +55,7 @@ export function createScene(level: CanopyLevelSpec) {
   let dirty = true;
   const texture = (path: string) => loader.load(path, () => { dirty = true; });
   const { signs, upper, bark, heightAt } = woodland(scene, terrain, level.berrySigns,
-    texture('/assets/forest/heartwood.webp'), texture('/assets/forest/bark.webp'));
+    texture(assetUrl('assets/forest/heartwood.webp')), texture(assetUrl('assets/forest/bark.webp')));
   tree(surroundings, terrain, bark, footprint(terrain).yaw);
   const shadows = shadowOnWood(upper, level.hawks);
   const birds = level.hawks.map((patrol, i) => owl(scene, patrol, shadows[i]));

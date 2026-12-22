@@ -1,4 +1,5 @@
-import { CSSProperties, useEffect, useState } from 'react';
+import { CSSProperties, ReactNode, useEffect, useState } from 'react';
+import { assetUrl } from '../assets';
 import { sfx } from '../audio/sfx';
 import { CHAPTER_1_LEVELS } from '../game/levels';
 import { Campaign, stars, totalStars } from '../game/progress';
@@ -10,13 +11,16 @@ interface HomeProps {
   muted: boolean;
   onSound: () => void;
   onPlay: () => void;
+  phase?: 'loading' | 'exiting' | 'ready';
+  fromBoot?: boolean;
+  loadingBar?: ReactNode;
 }
 
 export function Sound({ muted, onSound }: Pick<HomeProps, 'muted' | 'onSound'>) {
   return <Round label={muted ? 'Unmute audio' : 'Mute audio'} icon={muted ? 'mute' : 'sound'} onClick={onSound} />;
 }
 
-export function Home({ muted, onSound, onPlay }: HomeProps) {
+export function Home({ muted, onSound, onPlay, phase = 'ready', fromBoot = false, loadingBar }: HomeProps) {
   const [help, setHelp] = useState(false);
   const [smiling, smile] = useState(false);
   useEffect(() => {
@@ -25,31 +29,43 @@ export function Home({ muted, onSound, onPlay }: HomeProps) {
     return () => clearTimeout(timeout);
   }, [smiling]);
 
+  const loading = phase === 'loading';
+  const showForeground = !loading;
+  const moodClass = loading ? 'loading' : fromBoot ? 'revealed' : '';
+
   return (
-    <main className="home scene" aria-label="Bug Brain">
+    <main className={`home scene ${moodClass}`} aria-label="Bug Brain">
       <div className="illustration">
         <picture>
-          <source media="(max-aspect-ratio: 1/1)" srcSet="/assets/forest/grove-tall.webp"/>
-          <img src="/assets/forest/grove.webp" alt="" fetchPriority="high" />
+          <source media="(max-aspect-ratio: 1/1)" srcSet={assetUrl('assets/forest/grove-tall.webp')}/>
+          <img src={assetUrl('assets/forest/grove.webp')} alt="" fetchPriority="high" />
         </picture>
-        <picture className={smiling ? 'smile greeting' : 'smile'}>
-          <source media="(max-aspect-ratio: 1/1)" srcSet="/assets/forest/smile-mobile.webp"/>
-          <img src="/assets/forest/smile.webp" alt="" />
-        </picture>
+        {showForeground && (
+          <picture className={smiling ? 'smile greeting' : 'smile'}>
+            <source media="(max-aspect-ratio: 1/1)" srcSet={assetUrl('assets/forest/smile-mobile.webp')}/>
+            <img src={assetUrl('assets/forest/smile.webp')} alt="" />
+          </picture>
+        )}
       </div>
+      <div className="home-scrim" aria-hidden="true" />
       <Pollen />
-      <h1 className="brand"><img src="/assets/forest/title.webp" alt="Bug Brain" draggable={false}/></h1>
-      <button className="start" onClick={onPlay} aria-label="Play">
-        <span><Icon name="play"/>Play</span>
-      </button>
-      <button className="pet" aria-label="Say hello to Ruby" onClick={() => { smile(true); sfx.giggle(); }}>
-        {smiling && <><Icon name="star"/><Icon name="star"/><Icon name="star"/></>}
-      </button>
-      <nav className="home-tools">
-        <Sound muted={muted} onSound={onSound}/>
-        <Round label="How to play" icon="help" onClick={() => setHelp(true)} />
-      </nav>
-      {help && <Lessons onClose={() => setHelp(false)}/>}
+      {loadingBar}
+      {showForeground && (
+        <>
+          <h1 className="brand"><img src={assetUrl('assets/forest/title.webp')} alt="Bug Brain" draggable={false}/></h1>
+          <button className="start" onClick={onPlay} aria-label="Play">
+            <span><Icon name="play"/>Play</span>
+          </button>
+          <button className="pet" aria-label="Say hello to Ruby" onClick={() => { smile(true); sfx.giggle(); }}>
+            {smiling && <><Icon name="star"/><Icon name="star"/><Icon name="star"/></>}
+          </button>
+          <nav className="home-tools">
+            <Sound muted={muted} onSound={onSound}/>
+            <Round label="How to play" icon="help" onClick={() => setHelp(true)} />
+          </nav>
+          {help && <Lessons onClose={() => setHelp(false)}/>}
+        </>
+      )}
     </main>
   );
 }
@@ -58,7 +74,7 @@ export function Lessons({ onClose }: { onClose: () => void }) {
   return (
     <Dialog title="How to play" onClose={onClose}>
       <div className="lesson">
-        <div><img src="/assets/forest/aphid.webp" alt=""/>Help Ruby eat every aphid.</div>
+        <div><img src={assetUrl('assets/forest/aphid.webp')} alt=""/>Help Ruby eat every aphid.</div>
         <div><Icon name="hand"/>Drag between dots, or tap a pair.</div>
         <div><Sparks value={2} slots/>Tap a wire or block, then slide to set its sparks.</div>
         <div><Sparks value={-1} signed/>Pink wires take sparks away.</div>
@@ -96,7 +112,7 @@ export function LevelMap({ progress, onHome, onChoose }: MapProps) {
               style={{ '--x': x + '%', '--y': y + '%', '--tx': tx + '%', '--ty': ty + '%', '--delay': 60 * i + 'ms' } as CSSProperties}
               onClick={() => onChoose(i)}>
               <span className={`marker ${i === current ? 'green' : count ? 'gold' : 'wood'}`}>
-                {i === current && <img className="scout" src="/assets/forest/ruby.webp" alt="" />}
+                {i === current && <img className="scout" src={assetUrl('assets/forest/ruby.webp')} alt="" />}
                 {level.index}
                 <Stars count={count}/>
               </span>

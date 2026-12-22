@@ -107,7 +107,29 @@ img, svg { display: block; -webkit-user-drag: none; }
 }
 .round:active:enabled, .start:active, .stop:active .marker { scale: .92; }
 .home .illustration, .home .illustration img { position: absolute; inset: 0; width: 100%; height: 100%; }
-.home .illustration { animation: arrive 1.6s cubic-bezier(.19,.76,.26,1) both; }
+.home .illustration {
+  animation: arrive 1.6s cubic-bezier(.19,.76,.26,1) both;
+  transition: scale 1.15s cubic-bezier(.19,.76,.26,1), filter .7s ease-out;
+}
+.home.loading .illustration {
+  animation: none;
+  scale: 1.07;
+  filter: brightness(.86) saturate(.95);
+}
+.home.revealed .illustration {
+  animation: none;
+  scale: 1;
+  filter: none;
+}
+.home-scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(transparent 48%, #041d1799 100%);
+  opacity: 0;
+  transition: opacity .55s ease-out;
+}
+.home.loading .home-scrim { opacity: 1; }
 .home .illustration img { object-fit: cover; object-position: 78% 51%; }
 .smile { opacity: 0; animation: smile 8s steps(1) 3.5s infinite; }
 .smile.greeting { animation: none; opacity: 1; }

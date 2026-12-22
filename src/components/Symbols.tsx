@@ -1,3 +1,5 @@
+import { assetUrl } from '../assets';
+
 // The blue controls sense the world. Orange controls move Ruby. Both use
 // the same heading so a turn is readable before the circuit is connected.
 function Ladybug() {
@@ -39,9 +41,9 @@ function Direction({ side, turn }: { side: number; turn: boolean }) {
 
 export function Symbol({ kind }: { kind: string }) {
   if (kind === 'berrySign' || kind === 'skyShadow' || kind === 'bias') {
-    const src = kind === 'skyShadow' ? '/assets/forest/hawk.webp'
-      : kind === 'berrySign' ? '/assets/forest/berry.webp'
-      : '/assets/forest/bolt.webp';
+    const src = kind === 'skyShadow' ? assetUrl('assets/forest/hawk.webp')
+      : kind === 'berrySign' ? assetUrl('assets/forest/berry.webp')
+      : assetUrl('assets/forest/bolt.webp');
     return <img className={`symbol ${kind}`} src={src} alt=""/>;
   }
   const action = kind === 'walk' || kind === 'turnL' || kind === 'turnR';

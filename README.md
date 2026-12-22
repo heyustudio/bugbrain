@@ -1,6 +1,6 @@
 # Bug Brain
 
-Wire Ruby’s senses to her feet and help her eat every aphid. **Sunlit Canopy** is a six-level forest puzzle game inspired by Tom Morton’s *Bug Brain* (2000). It runs in a browser with WebGL 2.
+Wire Ruby’s senses to her feet and help her eat every aphid. **Sunlit Canopy** is a six-level forest puzzle game inspired by Tom Morton’s *Bug Brain* (2000). It runs in a browser with WebGL 2 — **[play it on GitHub Pages](https://heyustudio.github.io/neural-networks-game/)**.
 
 ## How to play
 
