@@ -256,7 +256,7 @@ export function stepBrain(
 
       case 'neuron': {
         const { sum } = evalIncomingPort(node.id, 'in');
-        const threshold = node.threshold ?? 2;
+        const threshold = node.threshold ?? 1;
         const out = sum >= threshold ? 1 : 0;
         curPortValues[portKey(node.id, 'out')] = out;
         nodeValues[node.id] = out;

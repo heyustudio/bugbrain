@@ -1,16 +1,21 @@
 import { KeyboardEvent, PointerEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { sfx } from '../audio/sfx';
-import { BrainGraph, BrainNode, PaletteBlockKind } from '../engine/types';
-import { addBlock, discard, Part, wire } from '../game/circuits';
+import { BrainGraph, BrainNode, BrainWire, PaletteBlockKind } from '../engine/types';
+import { addBlock, discard, Part, rewireInputPort, wire } from '../game/circuits';
 import { CanopyLevelSpec } from '../game/types';
-import { boardLayout, nearest, Point, settleBlock, Socket } from './boardLayout';
+import { boardLayout, nearest, nearestInput, Point, settleBlock, Socket } from './boardLayout';
 
 type Source = Part | { kind: 'socket'; port: Socket } | { kind: 'tray'; tool: PaletteBlockKind };
+export interface RewireBundle {
+  fromPortId: string;
+  wires: BrainWire[];
+}
 interface Gesture {
   pointer: number;
   source: Source;
   start: Point;
   dragged?: boolean;
+  bundle?: RewireBundle;
   addition?: BrainNode;
   result?: BrainGraph;
 }
@@ -25,6 +30,11 @@ function connected(graph: BrainGraph, first: Socket, second: Socket) {
   return existing ? { existing, next: graph } : { next: { ...graph, wires: [...graph.wires, link] } };
 }
 
+function removeBundle(graph: BrainGraph, bundle: BrainWire[]): BrainGraph {
+  const ids = new Set(bundle.map(w => w.id));
+  return { ...graph, wires: graph.wires.filter(w => !ids.has(w.id)) };
+}
+
 export function useBoard(brain: BrainGraph, onEdit: (graph: BrainGraph) => void,
   onPreview: (graph?: BrainGraph) => void, tick: number, level: CanopyLevelSpec) {
   const { allowSelfLoop, hintSolution } = level;
@@ -32,6 +42,7 @@ export function useBoard(brain: BrainGraph, onEdit: (graph: BrainGraph) => void,
   const gesture = useRef<Gesture | null>(null);
   const [size, setSize] = useState({ width: 720, height: 350 });
   const [pending, setPending] = useState<string>();
+  const [rewiring, setRewiring] = useState<RewireBundle>();
   const [cursor, setCursor] = useState<Point>();
   const [selected, select] = useState<Part>();
   const [preview, setPreview] = useState<BrainGraph>();
@@ -43,6 +54,14 @@ export function useBoard(brain: BrainGraph, onEdit: (graph: BrainGraph) => void,
     return allowSelfLoop || end?.node.id !== port.node.id ? end : undefined;
   }
   const target = source && cursor ? receiverAt(source, cursor) : undefined;
+  const rewireTarget = useMemo(() => {
+    if (!rewiring || !cursor) return undefined;
+    const dest = nearestInput(layout.pieces, cursor);
+    if (!dest) return undefined;
+    if (dest.id === rewiring.fromPortId) return dest;
+    const check = rewireInputPort(brain, rewiring.wires, { nodeId: dest.node.id, portName: dest.name }, !!allowSelfLoop);
+    return check.moved > 0 ? dest : undefined;
+  }, [rewiring, cursor, layout.pieces, brain, allowSelfLoop]);
 
   useLayoutEffect(() => {
     const el = board.current!;
@@ -57,6 +76,7 @@ export function useBoard(brain: BrainGraph, onEdit: (graph: BrainGraph) => void,
     gesture.current = null;
     select(undefined);
     setPending(undefined);
+    setRewiring(undefined);
     setPreview(undefined);
     setCursor(undefined);
   }
@@ -70,13 +90,17 @@ export function useBoard(brain: BrainGraph, onEdit: (graph: BrainGraph) => void,
 
   useEffect(() => {
     if (selected && preview) onPreview(preview);
-    else if (source && target) onPreview(connected(brain, source, target).next);
+    else if (rewiring) {
+      if (!rewireTarget) onPreview(removeBundle(brain, rewiring.wires));
+      else if (rewireTarget.id === rewiring.fromPortId) onPreview(undefined);
+      else onPreview(rewireInputPort(brain, rewiring.wires, { nodeId: rewireTarget.node.id, portName: rewireTarget.name }, !!allowSelfLoop).next);
+    } else if (source && target) onPreview(connected(brain, source, target).next);
     else onPreview(undefined);
-  }, [brain, selected, preview, source?.id, target?.id, onPreview]);
+  }, [brain, selected, preview, rewiring, rewireTarget?.id, source?.id, target?.id, allowSelfLoop, onPreview]);
 
   useEffect(() => {
     function cancel(e: globalThis.KeyboardEvent) {
-      if (e.key === 'Escape' && (pending || selected || gesture.current) && !document.querySelector('dialog[open]')) {
+      if (e.key === 'Escape' && (pending || rewiring || selected || gesture.current) && !document.querySelector('dialog[open]')) {
         e.preventDefault();
         clear();
       }
@@ -91,7 +115,7 @@ export function useBoard(brain: BrainGraph, onEdit: (graph: BrainGraph) => void,
       document.removeEventListener('keydown', cancel);
       document.removeEventListener('pointerdown', outside, true);
     };
-  }, [pending, selected]);
+  }, [pending, rewiring, selected]);
 
   function commit(next: BrainGraph, sound?: 'place' | 'remove' | 'connect') {
     clear();
@@ -152,25 +176,38 @@ export function useBoard(brain: BrainGraph, onEdit: (graph: BrainGraph) => void,
     gesture.current = { pointer: e.pointerId, source: item, start: local(e) };
   }
 
-  // The grip determines the gesture. A node body can only move, an edge
-  // socket can only wire, and a wire has no drag action.
+  // The grip determines the gesture. A node body moves, an output or empty input
+  // socket creates a new wire, and a connected input socket drags its wire bundle.
   function move(e: PointerEvent) {
     const g = gesture.current;
     if (!g || e.pointerId !== g.pointer) return;
     const p = local(e);
     const dx = p.x - g.start.x, dy = p.y - g.start.y;
     if (!g.dragged && Math.hypot(dx, dy) < 7) return;
+    const firstMove = !g.dragged;
     g.dragged = true;
     const item = g.source;
     if (item.kind === 'wire') return;
     select(undefined);
     if (item.kind === 'socket') {
+      if (firstMove && item.port.direction === 'in') {
+        const attached = brain.wires.filter(w => w.toNode === item.port.node.id && w.toPort === item.port.name);
+        if (attached.length) g.bundle = { fromPortId: item.port.id, wires: attached };
+      }
+      if (g.bundle) {
+        setPending(undefined);
+        setRewiring(g.bundle);
+        setCursor(p);
+        return;
+      }
+      setRewiring(undefined);
       setPending(item.port.id);
       setCursor(p);
       return;
     }
 
     setPending(undefined);
+    setRewiring(undefined);
     const placing = item.kind === 'tray';
     const node = placing ? (g.addition ??= addBlock(brain, item.tool).nodes.at(-1)!)
       : brain.nodes.find(n => n.id === item.id)!;
@@ -191,6 +228,15 @@ export function useBoard(brain: BrainGraph, onEdit: (graph: BrainGraph) => void,
     move(e);
     gesture.current = null;
     if (!g.dragged) return tap(g.source);
+    if (g.bundle) {
+      const dest = nearestInput(layout.pieces, local(e));
+      if (!dest) return commit(removeBundle(brain, g.bundle.wires), 'remove');
+      if (dest.id === g.bundle.fromPortId) return clear();
+      const res = rewireInputPort(brain, g.bundle.wires, { nodeId: dest.node.id, portName: dest.name }, !!allowSelfLoop);
+      if (res.moved > 0) return commit(res.next, 'connect');
+      sfx.bonk();
+      return clear();
+    }
     if (g.source.kind === 'socket') {
       const receiver = receiverAt(g.source.port, local(e));
       if (receiver) return connect(g.source.port, receiver);
@@ -214,7 +260,8 @@ export function useBoard(brain: BrainGraph, onEdit: (graph: BrainGraph) => void,
   }
 
   return {
-    graph, layout, board, source, cursor, target, moving: !!preview && !selected, selected, handlers, commit, clear, setPreview,
+    graph, layout, board, source, cursor, target, rewiring, rewireTarget,
+    moving: !!preview && !selected, selected, handlers, commit, clear, setPreview,
     events: { onPointerMove: move, onPointerUp: end, onPointerCancel: clear },
   };
 }

@@ -283,7 +283,9 @@ dialog {
   width: 100%;
   max-height: 96dvh;
   overflow: auto;
+  scrollbar-width: none;
 }
+dialog::-webkit-scrollbar { display: none; }
 dialog[open] { animation: pop .32s both; outline: none; }
 dialog::backdrop { background: #031f17ab; backdrop-filter: blur(4px); }
 .dialog-content {

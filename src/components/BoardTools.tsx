@@ -7,7 +7,7 @@ import { Round } from './Controls';
 import { Sparks } from './Sparks';
 
 export function pieceName(node: BrainNode) {
-  if (node.kind === 'neuron') return 'Neuron ' + (node.threshold ?? 2);
+  if (node.kind === 'neuron') return 'Neuron ' + (node.threshold ?? 1);
   if (node.kind === 'bias') return node.label ?? 'Always';
   return node.label ?? node.kind;
 }

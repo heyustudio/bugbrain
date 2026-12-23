@@ -1,4 +1,5 @@
 import type { ButtonHTMLAttributes, CSSProperties } from 'react';
+import { assetUrl } from '../assets';
 import { CHAPTER_STARS } from '../game/progress';
 
 const glyphs = {
@@ -57,6 +58,43 @@ export function Stars({ count }: { count: number }) {
     <span role="img" aria-label={`${count} of 3 stars`} className="stars">
       {[1, 2, 3].map(i => <span key={i} className={count >= i ? 'earned' : ''}><Icon name="star" /></span>)}
     </span>
+  );
+}
+
+interface StarMedalsProps {
+  solved: boolean;
+  blocksEarned: boolean;
+  ticksEarned: boolean;
+  blocks?: number;
+  ticks?: number;
+}
+
+export function StarMedals({ solved, blocksEarned, ticksEarned, blocks, ticks }: StarMedalsProps) {
+  const earnedCount = Number(solved) + Number(blocksEarned) + Number(ticksEarned);
+  return (
+    <div className="star-medals" role="group" aria-label={`${earnedCount} of 3 stars`}>
+      <div className={`medal ${solved ? 'earned' : ''}`} title="Clear level"
+        aria-label={`Clear star: ${solved ? 'earned' : 'not yet earned'}`}>
+        <span className="medal-star"><Icon name="star"/></span>
+        <span className="medal-badge clear"><img src={assetUrl('assets/forest/aphid.webp')} alt=""/></span>
+      </div>
+      <div className={`medal ${blocksEarned ? 'earned' : ''}`} title="Efficiency star (fewest neurons)"
+        aria-label={`Efficiency star: ${blocksEarned ? 'earned' : 'not yet earned'}${blocks !== undefined ? `, ${blocks}` : ''}`}>
+        <span className="medal-star"><Icon name="star"/></span>
+        <span className="medal-badge efficiency">
+          <Icon name="neuron"/>
+          {blocks !== undefined && <b>{blocks}</b>}
+        </span>
+      </div>
+      <div className={`medal ${ticksEarned ? 'earned' : ''}`} title="Speed star (fewest moves)"
+        aria-label={`Speed star: ${ticksEarned ? 'earned' : 'not yet earned'}${ticks !== undefined ? `, ${ticks}` : ''}`}>
+        <span className="medal-star"><Icon name="star"/></span>
+        <span className="medal-badge speed">
+          <Icon name="clock"/>
+          {ticks !== undefined && <b>{ticks}</b>}
+        </span>
+      </div>
+    </div>
   );
 }
 

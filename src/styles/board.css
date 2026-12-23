@@ -195,6 +195,7 @@
 .link .pulse { stroke: white; stroke-dasharray: 2 28; animation: transmit .44s linear infinite; }
 @keyframes transmit { to { stroke-dashoffset: -30; } }
 .link.live { filter: drop-shadow(0 0 5px var(--wire)); }
+.link.dragging { pointer-events: none; opacity: .94; filter: drop-shadow(0 0 6px var(--wire)); }
 .link rect { fill: var(--edge); stroke: var(--wire); stroke-width: 2.8; }
 .wiring .draw { stroke: #fff5a0; filter: drop-shadow(0 0 5px #ffd900); }
 .demonstration { position: absolute; inset: 0; pointer-events: none; }

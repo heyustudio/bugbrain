@@ -18,7 +18,8 @@
 .oak-scroll {
   position: absolute;
   inset: 0;
-  overflow: hidden auto;
+  overflow-x: clip;
+  overflow-y: auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
   scrollbar-width: thin;
@@ -134,9 +135,9 @@
 .map .find-ruby img { width: 80%; }
 @media (max-aspect-ratio: 1/1), (max-width: 720px) {
   .map {
-    --oak-width: clamp(520px, 150vw, 1060px);
-    --oak-height: max(2450px, calc(var(--oak-width) * 3));
-    --size: clamp(66px, min(18vw, var(--oak-height) * .032), 90px);
+    --oak-width: clamp(580px, 148vw, 900px);
+    --oak-height: calc(var(--oak-width) * 3);
+    --size: clamp(58px, min(15.5vw, var(--oak-height) * .033), 86px);
   }
   .map .hud h1 { font-size: 6.2vw; left: 45%; }
   .map .tally { font-size: clamp(16px, 4.6vw, 32px); }
@@ -144,13 +145,6 @@
   .climb-path .unreached { stroke-width: 10; stroke-dasharray: 1 21; }
   .climb-path .climbed { stroke-width: 12; }
   .oak-leaves { display: none; }
-}
-@media (max-width: 600px) {
-  /* Follow the bend in the trunk to reveal the owl at the left edge. */
-  .trail {
-    --pan: min((var(--climb) - .17) * 40vw, (.73 - var(--climb)) * 40vw);
-    translate: calc(-50% + clamp(0px, var(--pan), 10vw));
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .oak-leaves { display: none; }

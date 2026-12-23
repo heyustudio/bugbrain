@@ -28,10 +28,7 @@ export function frameTerrain(terrain: Terrain, width: number, height: number, fo
   const trunkRoom = .86;
   const horizontal = right - left + 1.72 + trunkRoom;
   const topRoom = Math.min(86, Math.max(20, height * .13));
-  // Leave room below the last branch for a one-line tip. Keep this gap
-  // while playing so dismissing the tip never moves the route.
-  const bottomRoom = Math.min(54, height * .12);
-  const available = Math.max(1, height - topRoom - bottomRoom);
+  const available = Math.max(1, height - topRoom);
   const slope = (available * horizontal / width - 1.36) / Math.max(1, front - back + .8);
   const elevation = Math.asin(Math.max(straight ? .26 : .34, Math.min(.74, slope)));
   const vertical = (front - back + .85) * Math.sin(elevation) + 1.48 * Math.cos(elevation);

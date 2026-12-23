@@ -24,6 +24,7 @@ interface BoardProps {
   hint: boolean;
   dismissHint: () => void;
   cue: Hint;
+  banner?: ReactNode;
   onToggle: () => void;
   onReset: () => void;
   expanded: boolean;
@@ -37,11 +38,13 @@ type Board = ReturnType<typeof useBoard>;
 function Wires({ editor, level, world, guided }: {
   editor: Board; level: CanopyLevelSpec; world: CanopyWorldState; guided?: string;
 }) {
-  const { source, cursor, target, selected, graph, layout, handlers } = editor;
+  const { source, cursor, target, rewiring, rewireTarget, selected, graph, layout, handlers } = editor;
   const { sockets, stud } = layout;
+  const draggedIds = rewiring ? new Set(rewiring.wires.map(w => w.id)) : undefined;
   const hitAreas: ReactNode[] = [];
   const badges: ReactNode[] = [];
   const paths = graph.wires.map(link => {
+    if (draggedIds?.has(link.id)) return null;
     const a = sockets.get(portKey(link.fromNode, link.fromPort));
     const b = sockets.get(portKey(link.toNode, link.toPort));
     if (!a || !b) return null;
@@ -83,11 +86,29 @@ function Wires({ editor, level, world, guided }: {
       </g>
     );
   });
+
+  const bundle = rewiring && cursor ? rewiring.wires.map(link => {
+    const a = sockets.get(portKey(link.fromNode, link.fromPort));
+    if (!a) return null;
+    const end = rewireTarget ?? cursor;
+    const loop = !!rewireTarget && a.node.id === rewireTarget.node.id;
+    const curve = wireCurve(a, end, loop, rewireTarget && layout.height);
+    const classes = `link dragging ${link.weight < 0 ? 'negative' : ''} ${Math.abs(link.weight) === 2 ? 'strong' : ''}`;
+    return (
+      <g key={`drag-${link.id}`} className={classes} aria-hidden="true">
+        <path d={curve.path} className="outline"/>
+        <path d={curve.path} className="cord"/>
+        <path d={curve.path} className="glint"/>
+      </g>
+    );
+  }) : null;
+
   return (
     <svg className="wiring" width="100%" height="100%" data-testid="circuit-board-svg">
       {hitAreas}
       {paths}
       {badges}
+      {bundle}
       {source && cursor && <path className="draw" d={(source.direction === 'out'
         ? wireCurve(source, target ?? cursor, source.node === target?.node, target && layout.height)
         : wireCurve(target ?? cursor, source, source.node === target?.node, target && layout.height)).path}/>}
@@ -98,7 +119,7 @@ function Wires({ editor, level, world, guided }: {
 function Tile({ piece, editor, world }: {
   piece: Piece; editor: Board; world: CanopyWorldState;
 }) {
-  const { source, target, selected, handlers } = editor;
+  const { source, target, rewiring, rewireTarget, selected, handlers } = editor;
   const { node, x, y, width, height } = piece;
   const value = world.trace?.nodeValues[node.id] ?? (node.key ? world.sensors[node.key] : node.biasValue);
   const lit = !!value && !!world.trace;
@@ -106,8 +127,9 @@ function Tile({ piece, editor, world }: {
   const style = { left: x, top: y, width, height, '--unit': height + 'px' } as CSSProperties;
   const label = pieceName(node);
   const studProps = (p: Socket) => ({
-    className: `stud ${p.direction} ${source?.id === p.id ? 'picked' : ''} ${target?.id === p.id ? 'snap' : ''}
-      ${source && p.direction !== source.direction ? 'ready' : ''}`,
+    className: `stud ${p.direction} ${source?.id === p.id || rewiring?.fromPortId === p.id ? 'picked' : ''}
+      ${target?.id === p.id || rewireTarget?.id === p.id ? 'snap' : ''}
+      ${(source && p.direction !== source.direction) || (rewiring && p.direction === 'in' && p.id !== rewiring.fromPortId) ? 'ready' : ''}`,
     'data-testid': `port-${node.id}-${p.direction}-${p.name}`,
   });
   if (node.fixed) {
@@ -122,7 +144,7 @@ function Tile({ piece, editor, world }: {
       </button>
     );
   }
-  const threshold = node.threshold ?? 2;
+  const threshold = node.threshold ?? 1;
   const incoming = world.trace?.portSums[portKey(node.id, 'in')] ?? 0;
   const filled = world.trace ? Math.max(0, Math.min(threshold, incoming)) : 0;
   return (
@@ -142,14 +164,14 @@ function Tile({ piece, editor, world }: {
 }
 
 export function CircuitBoard({ brain, level, world, signals, onEdit, onPreview, onPause, onToggle, playing, onReset,
-  expanded, onExpand, undo, resetBoard, hint, dismissHint, cue }: BoardProps) {
+  expanded, onExpand, undo, resetBoard, hint, dismissHint, cue, banner }: BoardProps) {
   const editor = useBoard(brain, onEdit, onPreview, world.tick, level);
   const { layout, board, selected, clear, handlers } = editor;
   const tutorial = level.tutorial === 'wire' ||
     (level.tutorial === 'weight' && (cue.action === 'adjust' || cue.action === 'join' && cue.link.weight < 0)) ||
     (level.tutorial === 'threshold' && cue.action === 'adjust' && cue.part.kind === 'node') ||
     (level.tutorial === 'loop' && cue.action === 'join' && cue.link.fromNode === cue.link.toNode);
-  const showHand = !editor.cursor && (!editor.source || cue.action === 'join') && !selected && !editor.moving
+  const showHand = !editor.cursor && !editor.rewiring && (!editor.source || cue.action === 'join') && !selected && !editor.moving
     && (hint || (!world.tick && tutorial));
   const tip = world.status === 'failed' && cue.action === 'join' ? { ...cue, tip: level.hint } : cue;
   const guideWire = (cue.action === 'adjust' || cue.action === 'remove') && cue.part.kind === 'wire'
@@ -171,12 +193,12 @@ export function CircuitBoard({ brain, level, world, signals, onEdit, onPreview, 
           )}
           {showHand && <Guide hint={cue} layout={layout} source={editor.source}/>}
         </div>
+        {hint ? <HintBubble hint={tip} dismiss={dismissHint}/> : banner}
         <Round className="expand-btn" icon={expanded ? 'collapse' : 'expand'}
           label={expanded ? 'Shrink board' : 'Expand board'}
           data-testid="expand-board-btn" aria-pressed={expanded}
           onClick={() => { clear(); onExpand(); }}/>
       </div>
-      {hint && !selected && <HintBubble hint={tip} dismiss={dismissHint}/>}
       {selected &&
         <BoardTools key={selected.id} brain={brain} part={selected} level={level} onEdit={onEdit} onPause={onPause}
           target={(hint || tutorial) && cue.action === 'adjust' && cue.part.id === selected.id ? cue.value : undefined}
@@ -185,7 +207,7 @@ export function CircuitBoard({ brain, level, world, signals, onEdit, onPreview, 
         {palette.map(tool => (
           <button key={tool} className={`supply ${tool} ${hint && cue.action === 'add' && cue.tool === tool ? 'inviting' : ''}`} {...handlers({ kind: 'tray', tool })}
             aria-label={`Add ${tool}`} data-testid={`add-tool-${tool}`}>
-            <span className="core"><Sparks value={2} slots/></span>
+            <span className="core"><Sparks value={1} slots/></span>
             <Icon name="add"/>
           </button>
         ))}

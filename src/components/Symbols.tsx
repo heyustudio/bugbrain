@@ -29,13 +29,12 @@ function Eye() {
   );
 }
 
-function Direction({ side, turn }: { side: number; turn: boolean }) {
-  const arrow = side === 0 ? 'M56 38V7M44 19 56 7l12 12' : turn ?
-    'M46 37v-6q0-14 13-14h11M60 7l10 10-10 10' :
-    'M44 3v38M44 32c0-10 6-17 17-17h10M62 6l9 9-9 9';
+function Direction({ side }: { side: number }) {
+  const arrow = side === 0 ? 'M56 38V7M44 19 56 7l12 12' :
+    'M46 37v-6q0-14 13-14h11M60 7l10 10-10 10';
   return (
     <path d={arrow} transform={side < 0 ? 'translate(115 0) scale(-1 1)' : undefined}
-      stroke="#fffce9" strokeWidth={side && !turn ? 6 : 7} strokeLinecap="round" strokeLinejoin="round" fill="none"/>
+      stroke="#fffce9" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" fill="none"/>
   );
 }
 
@@ -52,7 +51,7 @@ export function Symbol({ kind }: { kind: string }) {
   return (
     <svg className="symbol" viewBox="-2 0 80 46" aria-hidden="true">
       {action ? <Ladybug/> : <Eye/>}
-      <Direction side={side} turn={action}/>
+      <Direction side={side}/>
     </svg>
   );
 }

@@ -10,21 +10,24 @@ import { swoopPose } from '../swoop';
 
 it.each([8, 9, 10, 17, 19, 20])('animates one dive for each stretch of shadow on level %i', index => {
   const level = CHAPTER_1_LEVELS[index - 1];
-  const route = playback(level, level.hintSolution);
-  const frozen = route.filter(world => world.ladybug.tucked);
-  const at = (i: number, t: number) => swoopPose(frozen[i], route, t, level.hawks, .5)!;
+  for (const brain of [level.hintSolution, ...(level.speedSolution ? [level.speedSolution] : [])]) {
+    const route = playback(level, brain);
+    const frozen = route.filter(world => world.ladybug.tucked);
+    const at = (i: number, t: number) => swoopPose(frozen[i], route, t, level.hawks, .5)!;
 
-  expect(frozen.length).toBeGreaterThan(0);
-  for (const [i, world] of frozen.entries()) {
-    if (!route[world.tick - 1].ladybug.tucked) {
-      expect(at(i, 0).duck).toBe(0);
-      expect(at(i, .54)).toMatchObject({ strike: 1, duck: 1, lift: 0 });
-    } else {
-      expect(at(i, 0).duck).toBe(at(i - 1, 1).duck);
-      expect(at(i, 0).strike).toBeCloseTo(at(i - 1, 1).strike);
-      expect(at(i, .54).strike).toBeLessThanOrEqual(at(i, 0).strike);
+    expect(frozen.length).toBeGreaterThan(0);
+    for (const [i, world] of frozen.entries()) {
+      if (!route[world.tick - 1].ladybug.tucked) {
+        expect(at(i, 0).duck).toBe(0);
+        expect(at(i, .54)).toMatchObject({ strike: 1, duck: 1, lift: 0 });
+      } else {
+        expect(at(i, 0).duck).toBe(at(i - 1, 1).duck);
+        expect(at(i, 0).strike).toBeCloseTo(at(i - 1, 1).strike);
+        expect(at(i, .54)).toBeDefined();
+        expect(at(i, .54).strike).toBeLessThanOrEqual(at(i, 0).strike);
+      }
+      if (!world.sensors.skyShadow) expect(at(i, 1)).toMatchObject({ duck: 0, strike: 0, lift: 0 });
     }
-    if (!world.sensors.skyShadow) expect(at(i, 1)).toMatchObject({ duck: 0, strike: 0, lift: 0 });
   }
 });
 
