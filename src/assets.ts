@@ -43,11 +43,11 @@ export const PRELOAD_MANIFEST: readonly PreloadItem[] = [
   { id: 'img-cheer', kind: 'image', path: 'assets/forest/cheer.webp', weight: 40, wave: 1 },
 
   // Wave 1b: The climb, storybook and playable elevations
-  { id: 'img-crown-nest', kind: 'image', path: 'assets/forest/crown-nest.webp', weight: 197, wave: 1 },
+  { id: 'img-crown-nest', kind: 'image', path: 'assets/forest/crown-nest.webp', weight: 265, wave: 1 },
   { id: 'img-oak', kind: 'image', path: 'assets/forest/oak.webp', weight: 1124, wave: 1 },
-  { id: 'img-tumble', kind: 'image', path: 'assets/forest/tumble.webp', weight: 160, wave: 1 },
-  { id: 'img-roots', kind: 'image', path: 'assets/forest/roots.webp', weight: 192, wave: 1 },
-  { id: 'img-reunion', kind: 'image', path: 'assets/forest/reunion.webp', weight: 198, wave: 1 },
+  { id: 'img-tumble', kind: 'image', path: 'assets/forest/tumble.webp', weight: 174, wave: 1 },
+  { id: 'img-roots', kind: 'image', path: 'assets/forest/roots.webp', weight: 177, wave: 1 },
+  { id: 'img-reunion', kind: 'image', path: 'assets/forest/reunion.webp', weight: 257, wave: 1 },
   { id: 'img-bough', kind: 'image', path: 'assets/forest/bough.webp', weight: 126, wave: 1 },
   { id: 'img-hollow', kind: 'image', path: 'assets/forest/hollow.webp', weight: 177, wave: 1 },
   { id: 'img-canopy', kind: 'image', path: 'assets/forest/canopy.webp', weight: 109, wave: 1 },

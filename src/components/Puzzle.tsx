@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { assetUrl } from '../assets';
+import { forest } from '../audio/recordings';
 import { sfx } from '../audio/sfx';
 import { BrainGraph } from '../engine/types';
 import { restoreBrain, sameBrain, starterBrain } from '../game/circuits';
@@ -32,8 +33,7 @@ type Props = {
 };
 
 function playSound(world: CanopyWorldState) {
-  if (world.failReason === 'timeout') sfx.bonk();
-  else if (world.status === 'failed') world.failReason === 'hawk' ? sfx.hawk() : sfx.snap();
+  if (world.status === 'failed') world.failReason === 'fall' ? sfx.snap() : sfx.bonk();
   else if (world.ateAphidThisTick) sfx.munch();
   else if (world.berryTriggered) sfx.berry();
   else if (world.dewTriggered) sfx.dew();
@@ -72,6 +72,9 @@ export function Puzzle({ level, saved, best, total, showReunion, onSkip, onEdit,
   const failed = preview === undefined && world.status === 'failed';
   const tickMs = 480;
   const active = playing && !panel && preview === undefined;
+  const background = panel === 'victory' && showReunion ? 'reunion' : forest[level.scenery];
+
+  useEffect(() => { sfx.setBackground(background); }, [background]);
 
   function reset() {
     setPlaying(false);
@@ -236,7 +239,7 @@ export function Puzzle({ level, saved, best, total, showReunion, onSkip, onEdit,
       {panel === 'menu' && <Pause level={level} best={best} onResume={() => setPanel(null)} onMap={onMap}
         onSkip={onSkip} onRestart={() => dirty ? resetBoard() : reset()} onSound={onSound} muted={muted}/>}
       {panel === 'victory' && (showReunion
-        ? <Story chapter="reunion" total={total} earned={stars(result(level, brain, world.tick, best))} onClose={onMap}/>
+        ? <Story chapter="reunion" earned={stars(result(level, brain, world.tick, best))} onClose={onMap}/>
         : <Victory level={level} ticks={world.tick} brain={brain} best={best} total={total} gained={gained}
           onReplay={reset} onMap={onMap} onNext={onNext}/>)}
     </main>

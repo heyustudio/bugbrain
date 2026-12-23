@@ -1,5 +1,6 @@
 import { PointerEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { assetUrl, loadSceneModule } from '../assets';
+import { sfx } from '../audio/sfx';
 import { CanopyLevelSpec, CanopyWorldState } from '../game/types';
 import type { createScene } from '../iso/scene';
 import { Pollen } from './Controls';
@@ -71,7 +72,8 @@ export default function IsometricStage({ level, world, route, trail, tickMs, cha
       const age = Math.max(0, now - changedAt);
       const still = reduced.matches || paused || scrubbing;
       if (scene.needsRedraw() || previous !== world || (!still && (age < 950 || now - last >= 32))) {
-        scene.draw(world, trail, still ? 1500 : age, tickMs, still ? 1 : now / 1000, still, route);
+        const appeared = scene.draw(world, trail, still ? 1500 : age, tickMs, still ? 1 : now / 1000, still, route);
+        if (appeared && !paused && !scrubbing && !trail) sfx.hoot();
         previous = world;
         last = now;
       }
@@ -91,6 +93,7 @@ export default function IsometricStage({ level, world, route, trail, tickMs, cha
       disposed = true;
       observer.disconnect();
       cancelAnimationFrame(raf);
+      sfx.stopOwl();
       scene?.dispose();
     };
   }, [level, unavailable]);

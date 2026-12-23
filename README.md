@@ -17,6 +17,12 @@ Each level awards a star for finishing and one each for meeting the block and mo
 
 The browser saves wiring, best scores, skips, story progress and sound preferences. Returning players keep the stars they earned on the six original puzzles, even where those puzzles have moved up the tree.
 
+## Audio
+
+The speaker button on the home screen or pause menu mutes all sound. Some browsers wait for your first tap or keypress before playing music. The owl hoots as soon as its shadow touches a branch.
+
+The menu and map use HarumachiMusic’s *Let’s Go to the Park* (170322). The opening and reunion use *Funny Fails* (294839) and *A Feel Good Day* (423977) by the same artist. The forest loops come from freesound_community (morning, 28889), audiopapkin (day, 296528) and eryliaa (night, 451153). The owl call comes from lazychillzone (223549).
+
 ## Keyboard
 
 Use Tab and Enter to connect dots or open a part’s controls. Focus its slider and press an arrow key to adjust it. Delete removes a focused block or wire. Left and Right step through a paused run when the slider is closed. R resets Ruby. Escape closes the current tool or opens the menu. Ctrl/Cmd+Z undoes an edit.

@@ -1,21 +1,112 @@
-class CanopySoundEngine {
-  private ctx: AudioContext | null = null;
-  public muted = false;
+import { Background, loadRecording, playRecording } from './recordings';
 
-  private ensureContext(): AudioContext | null {
-    if (this.muted || typeof window === 'undefined') return null;
-    if (!this.ctx) {
+class CanopySoundEngine {
+  private context?: AudioContext;
+  private output?: GainNode;
+  private silent = false;
+  private background?: Background;
+  private stopBackground?: () => void;
+  private owl?: Promise<AudioBuffer | undefined>;
+  private stopCall?: () => void;
+
+  set muted(value: boolean) {
+    this.silent = value;
+    if (this.output) this.output.gain.setTargetAtTime(value ? 0 : 1, this.output.context.currentTime, .008);
+    if (value) this.stopOwl();
+    else this.startBackground();
+  }
+
+  private ensureOutput() {
+    if (this.silent || typeof window === 'undefined') return;
+    if (!this.output) {
       const AudioCtx =
         window.AudioContext ||
         (window as unknown as { webkitAudioContext?: typeof AudioContext })
           .webkitAudioContext;
-      if (!AudioCtx) return null;
-      this.ctx = new AudioCtx();
+      if (!AudioCtx) return;
+      let ctx: AudioContext;
+      try { ctx = new AudioCtx(); } catch { return; }
+      this.context = ctx;
+      this.output = ctx.createGain();
+      this.output.connect(ctx.destination);
+      if (document.hidden) void ctx.suspend().catch(() => {});
     }
-    if (this.ctx.state === 'suspended') {
-      this.ctx.resume().catch(() => {});
+    return this.output;
+  }
+
+  listen() {
+    // Browsers may suspend Web Audio until the first user gesture.
+    const sync = () => {
+      const ctx = this.context;
+      if (!ctx) return;
+      if (document.hidden) void ctx.suspend().catch(() => {});
+      else if (ctx.state !== 'running') void ctx.resume().catch(() => {});
+    };
+    window.addEventListener('pointerdown', sync);
+    window.addEventListener('pointerup', sync);
+    window.addEventListener('keydown', sync);
+    document.addEventListener('visibilitychange', sync);
+    return () => {
+      window.removeEventListener('pointerdown', sync);
+      window.removeEventListener('pointerup', sync);
+      window.removeEventListener('keydown', sync);
+      document.removeEventListener('visibilitychange', sync);
+      this.setBackground(undefined);
+      this.stopOwl();
+      void this.context?.close();
+      this.context = undefined;
+      this.output = undefined;
+    };
+  }
+
+  setBackground(name: Background | undefined) {
+    if (this.background === name) return;
+    this.stopBackground?.();
+    this.stopBackground = undefined;
+    this.background = name;
+    this.startBackground();
+  }
+
+  private startBackground() {
+    const name = this.background;
+    if (!name || this.stopBackground) return;
+    const output = this.ensureOutput();
+    if (!output) return;
+    const request = new AbortController();
+    this.stopBackground = () => request.abort();
+    loadRecording(output.context, name, request.signal).then(buffer => {
+      // A comic can be skipped while decodeAudioData is still running.
+      if (!request.signal.aborted) this.stopBackground = playRecording(output, name, buffer);
+    }).catch(() => {
+      if (!request.signal.aborted) this.stopBackground = undefined;
+    });
+  }
+
+  prepareOwl() {
+    const output = this.ensureOutput();
+    if (output && !this.owl) {
+      this.owl = loadRecording(output.context, 'owl').catch(() => {
+        this.owl = undefined;
+        return undefined;
+      });
     }
-    return this.ctx;
+  }
+
+  hoot() {
+    const output = this.ensureOutput();
+    if (!output) return;
+    this.stopOwl();
+    this.prepareOwl();
+    let stop: (() => void) | undefined;
+    const cancel = this.stopCall = () => stop?.();
+    void this.owl?.then(buffer => {
+      if (buffer && this.stopCall === cancel) stop = playRecording(output, 'owl', buffer);
+    });
+  }
+
+  stopOwl() {
+    this.stopCall?.();
+    this.stopCall = undefined;
   }
 
   private playTone(
@@ -26,8 +117,9 @@ class CanopySoundEngine {
     freqEnd?: number,
     delay = 0,
   ) {
-    const ctx = this.ensureContext();
-    if (!ctx) return;
+    const output = this.ensureOutput();
+    if (!output) return;
+    const ctx = output.context;
     const now = ctx.currentTime + delay;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
@@ -40,7 +132,7 @@ class CanopySoundEngine {
     gain.gain.linearRampToValueAtTime(gainPeak, now + 0.012);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(output);
     osc.start(now);
     osc.stop(now + duration + 0.03);
   }
@@ -108,11 +200,6 @@ class CanopySoundEngine {
   snap() {
     this.playTone(460, 0.05, 'sawtooth', 0.08, 160);
     this.playTone(310, 0.24, 'triangle', 0.08, 110, 0.06);
-  }
-
-  hawk() {
-    this.playTone(980, 0.15, 'sawtooth', 0.065, 540);
-    this.playTone(740, 0.2, 'sawtooth', 0.055, 320, 0.11);
   }
 
   win() {

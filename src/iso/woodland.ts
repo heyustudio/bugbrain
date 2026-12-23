@@ -72,5 +72,5 @@ export function woodland(parent: Object3D, terrain: Terrain, level: CanopyLevelS
     ...level.dewSigns.map(point => ({ point, mesh: dewdrop(parent, point) })),
   ];
   if (level.nest) leafNest(parent, level.nest);
-  return { signs, upper, bark, heightAt };
+  return { signs, upper, bark, heightAt, overlaps: surface.overlaps };
 }

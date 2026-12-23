@@ -54,11 +54,11 @@ export function createScene(level: CanopyLevelSpec) {
   const loader = new TextureLoader();
   let dirty = true;
   const texture = (path: string) => loader.load(path, () => { dirty = true; });
-  const { signs, upper, bark, heightAt } = woodland(scene, terrain, level,
+  const { signs, upper, bark, heightAt, overlaps } = woodland(scene, terrain, level,
     texture(assetUrl('assets/forest/heartwood.webp')), texture(assetUrl('assets/forest/bark.webp')));
   tree(surroundings, terrain, bark, footprint(terrain).yaw);
   const shadows = shadowOnWood(upper, level.hawks);
-  const birds = level.hawks.map((patrol, i) => owl(scene, patrol, shadows[i]));
+  const birds = level.hawks.map((patrol, i) => owl(scene, patrol, shadows[i], overlaps));
   const bugs = level.aphids.map((p, i) => aphid(scene, p, i));
   const ruby = ladybug(scene, heightAt);
   const particles = effects(scene, level.maxTicks);
@@ -91,7 +91,10 @@ export function createScene(level: CanopyLevelSpec) {
       mesh.visible = Math.hypot(point.gx - motion.x, point.gy - motion.z) > .43;
       mesh.rotation.y = view.yaw;
     });
-    for (const bird of birds) bird(world, motion.t, pose, view);
+    let shadowAppeared = false;
+    for (const bird of birds) {
+      if (bird(world, motion.t, pose, view)) shadowAppeared = true;
+    }
     particles(world, trail, elapsed, tickMs, time, view.unit);
     // Follow the lift only when the owl would leave the top of the frame.
     const camera = view.camera;
@@ -108,6 +111,7 @@ export function createScene(level: CanopyLevelSpec) {
     renderer.render(scene, view.camera);
     if (camera.view?.enabled) camera.clearViewOffset();
     dirty = false;
+    return shadowAppeared;
   }
 
   function dispose() {
