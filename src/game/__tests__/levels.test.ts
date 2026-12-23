@@ -18,8 +18,8 @@ describe('Climbing Home', () => {
       ...Array(4).fill('glade'), ...Array(3).fill('brook'), ...Array(4).fill('hollow'),
       ...Array(4).fill('canopy'), ...Array(5).fill('twilight'),
     ]);
-    expect(levels.filter(l => l.starter).map(l => l.index)).toEqual([3, 4, 8, 16]);
-    expect(levels.filter(l => l.tutorial).map(l => l.tutorial)).toEqual(['wire', 'weight', 'threshold', 'loop']);
+    expect(levels.filter(l => l.starter).map(l => l.index)).toEqual([3, 4, 5, 16]);
+    expect(levels.filter(l => l.tutorial).map(l => l.tutorial)).toEqual(['wire', 'threshold', 'weight', 'loop']);
 
     // Once unlocked, weights, neurons, and self-loops are never taken away.
     for (let i = 1; i < levels.length; i++) {
@@ -28,8 +28,8 @@ describe('Climbing Home', () => {
       for (const p of prev.palette) expect(cur.palette).toContain(p);
       if (prev.allowSelfLoop) expect(cur.allowSelfLoop).toBe(true);
     }
-    expect(levels.find(l => l.allowedWeights.includes(-1))?.index).toBe(3);
-    expect(levels.find(l => l.palette.includes('neuron'))?.index).toBe(8);
+    expect(levels.find(l => l.palette.includes('neuron'))?.index).toBe(3);
+    expect(levels.find(l => l.allowedWeights.includes(-1))?.index).toBe(4);
     expect(levels.find(l => l.allowedWeights.includes(2))?.index).toBe(15);
     expect(levels.find(l => l.allowSelfLoop)?.index).toBe(16);
     expect(levels.find(l => l.dewSigns.length)?.index).toBe(18);
@@ -37,7 +37,7 @@ describe('Climbing Home', () => {
   });
 
   it('defaults newly added neurons to threshold 1', () => {
-    const added = addBlock(levels[7].initialBrain, 'neuron');
+    const added = addBlock(levels[2].initialBrain, 'neuron');
     expect(added.nodes.at(-1)?.threshold).toBe(1);
   });
 
@@ -78,13 +78,16 @@ describe('Climbing Home', () => {
     }
   });
 
-  it('needs a first turn, an owl brake, a turn brake, then both kinds of turn', () => {
+  it('needs a first turn, a 3-way neuron crossing, an owl brake, a turn brake, then both kinds of turn', () => {
     expect(run(2, { ...levels[1].initialBrain, wires: levels[0].hintSolution.wires }).finalWorld.status).toBe('failed');
-    expect(run(3, starterBrain(levels[2])).finalWorld.failReason).toBe('hawk');
-    const bounce = run(4, starterBrain(levels[3]));
+    const twin = levels[2];
+    expect(run(3, { ...twin.initialBrain, wires: [wire('in_ahead', 'out_walk'), wire('in_right', 'out_turnR')] }).finalWorld.status).toBe('failed');
+    expect(run(3, tune(twin.hintSolution, { kind: 'node', id: 'both' }, 1)).finalWorld.status).toBe('failed');
+    expect(run(4, starterBrain(levels[3])).finalWorld.failReason).toBe('hawk');
+    const bounce = run(5, starterBrain(levels[4]));
     expect(bounce.history.some(w => w.ladybug.dir === 2)).toBe(true);
-    expect(run(6, { ...levels[5].initialBrain, wires: levels[3].hintSolution.wires }).finalWorld.status).toBe('failed');
-    expect(run(6).history.map(w => w.ladybug.action)).toContain('turnL');
+    expect(run(7, { ...levels[6].initialBrain, wires: levels[4].hintSolution.wires }).finalWorld.status).toBe('failed');
+    expect(run(7).history.map(w => w.ladybug.action)).toContain('turnL');
   });
 
   it('rewards the quicker way round the ring and separates There and Back from Canopy Fork', () => {
@@ -101,7 +104,7 @@ describe('Climbing Home', () => {
   });
 
   it('requires progressively more owl brakes across Eye in the Sky, Shadow Bend and Owl’s Gauntlet', () => {
-    for (const [levelIndex, count] of [[3, 1], [5, 2], [10, 3]]) {
+    for (const [levelIndex, count] of [[4, 1], [6, 2], [10, 3]]) {
       const level = levels[levelIndex - 1];
       const brain = level.hintSolution;
       const brakes = brain.wires.filter(w => w.fromNode === 'in_shadow');
@@ -120,16 +123,14 @@ describe('Climbing Home', () => {
     }
   });
 
-  it('introduces Berry cleanly, then teaches and practices a threshold-2 AND neuron on L8–L9', () => {
-    expect(run(7).history.find(w => w.ladybug.action === 'turnL')?.sensors.berrySign).toBe(1);
-    for (const idx of [8, 9]) {
-      const lv = levels[idx - 1];
-      // L7's direct berry brain fails because a berry sits on a right-only bend.
-      expect(run(idx, { ...lv.initialBrain, wires: levels[6].hintSolution.wires }).finalWorld.status).toBe('failed');
-      // Default threshold 1 (OR gate) fires early and fails; raising to 2 wins.
-      const or = tune(lv.hintSolution, { kind: 'node', id: 'both' }, 1);
-      expect(run(idx, or).finalWorld.status).toBe('failed');
-    }
+  it('introduces Berry cleanly, then brings back the threshold-2 AND neuron on Berry Fork', () => {
+    expect(run(8).history.find(w => w.ladybug.action === 'turnL')?.sensors.berrySign).toBe(1);
+    const fork = levels[8];
+    // L8's direct berry brain fails because a berry sits on a right-only bend.
+    expect(run(9, { ...fork.initialBrain, wires: levels[7].hintSolution.wires }).finalWorld.status).toBe('failed');
+    // Default threshold 1 (OR gate) fires early and fails; raising to 2 wins.
+    const or = tune(fork.hintSolution, { kind: 'node', id: 'both' }, 1);
+    expect(run(9, or).finalWorld.status).toBe('failed');
   });
 
   it('requires double weights for the 0-block par on Double Sparks while allowing a 1-neuron fallback', () => {
@@ -172,7 +173,7 @@ describe('Climbing Home', () => {
   });
 
   it('rejects missing memory, missing owl freeze, and missing dew reset in Twilight Crown', () => {
-    expect(run(16, levels[6].hintSolution).finalWorld.status).toBe('failed');
+    expect(run(16, levels[7].hintSolution).finalWorld.status).toBe('failed');
     expect(run(18, levels[15].hintSolution).finalWorld.status).toBe('failed');
     for (const idx of [17, 19, 20]) {
       const lv = levels[idx - 1];

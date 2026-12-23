@@ -9,7 +9,7 @@ import { frameTerrain } from '../projection';
 import { surfaceGeometry } from '../surface';
 import { swoopPose } from '../swoop';
 
-it.each([3, 5, 10, 17, 19, 20])('animates one dive for each stretch of shadow on level %i', index => {
+it.each([4, 6, 10, 17, 19, 20])('animates one dive for each stretch of shadow on level %i', index => {
   const level = CHAPTER_1_LEVELS[index - 1];
   for (const brain of [level.hintSolution, ...(level.speedSolution ? [level.speedSolution] : [])]) {
     const route = playback(level, brain);
@@ -33,7 +33,7 @@ it.each([3, 5, 10, 17, 19, 20])('animates one dive for each stretch of shadow on
 });
 
 it('keeps Ruby on the bark until the talons reach her, even on a +2 wire', () => {
-  const level = CHAPTER_1_LEVELS[2];
+  const level = CHAPTER_1_LEVELS[3];
   const brain = starterBrain(level);
   brain.wires.push(wire('in_shadow', 'out_walk', 2));
   const route = playback(level, brain);
@@ -46,7 +46,7 @@ it('keeps Ruby on the bark until the talons reach her, even on a +2 wire', () =>
 });
 
 it('cues the first sliver of shadow on the wood once per pass, including after reset', () => {
-  const level = CHAPTER_1_LEVELS[2];
+  const level = CHAPTER_1_LEVELS[3];
   const terrain = compileTerrain(level);
   const patrol = level.hawks[0];
   const world = createInitialWorldState(level);
@@ -72,7 +72,7 @@ it('cues the first sliver of shadow on the wood once per pass, including after r
   expect(frame(contact + .001)).toBe(true);
 });
 
-it.each([3, 5, 10, 17, 19, 20])('flies fully out of view at full size in level %i', index => {
+it.each([4, 6, 10, 17, 19, 20])('flies fully out of view at full size in level %i', index => {
   const level = CHAPTER_1_LEVELS[index - 1];
   const terrain = compileTerrain(level);
   const world = createInitialWorldState(level);
@@ -97,7 +97,7 @@ it.each([3, 5, 10, 17, 19, 20])('flies fully out of view at full size in level %
   }
 });
 
-it.each([3, 5, 10, 17, 19, 20])('swoops smoothly from cruising altitude without jarring off-screen plunges on level %i', index => {
+it.each([4, 6, 10, 17, 19, 20])('swoops smoothly from cruising altitude without jarring off-screen plunges on level %i', index => {
   const level = CHAPTER_1_LEVELS[index - 1];
   const terrain = compileTerrain(level);
   const view = frameTerrain(terrain, 800, 480);

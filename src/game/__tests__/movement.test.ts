@@ -56,7 +56,7 @@ describe('Every directed exit of the canopy', () => {
   });
 
   it('a positive hawk wire still moves Ruby and the hawk catches her', () => {
-    const level = CHAPTER_1_LEVELS[2];
+    const level = CHAPTER_1_LEVELS[3];
     const wrong = starterBrain(level);
     wrong.wires.push(wire('in_shadow', 'out_walk', 1));
     expect(runCanopySimulation(level, wrong).finalWorld.failReason).toBe('hawk');

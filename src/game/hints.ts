@@ -11,11 +11,14 @@ export type Hint =
 
 // Explain the connection being demonstrated, using the roles in the
 // example before we substitute the player's own node IDs.
-function joinTip({ fromNode: from, toNode: to }: BrainWire, level: CanopyLevelSpec) {
+function joinTip({ fromNode: from, toNode: to, weight }: BrainWire, level: CanopyLevelSpec) {
   if (from === to) return 'Loop back to remember.';
   if (to === 'memory') return from === 'in_dew' ? 'Clear the loop with a pink wire.' : 'Send a berry spark into memory.';
   if (from === 'memory') return to === 'out_turnL' ? 'Let the memory start a left turn.' : 'A memory stops the right turn.';
-  if (from === 'both') return to === 'out_turnL' ? 'Turn left when both sparks meet.' : 'Stop the right turn when both sparks meet.';
+  if (from === 'both') {
+    if (to === 'out_turnL') return 'Turn left when both sparks meet.';
+    return weight < 0 ? 'Stop the right turn when both sparks meet.' : 'Turn right when both sparks meet.';
+  }
   if (to === 'both') return 'Feed both clues into one neuron.';
   if (to === 'out_walk') {
     if (from === 'in_shadow') return 'Stop walking in the shadow.';
