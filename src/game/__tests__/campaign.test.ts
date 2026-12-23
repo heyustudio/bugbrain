@@ -56,7 +56,7 @@ describe('Climbing Home campaign', () => {
   });
 
   it('keeps unfinished saves, drops wires to removed legacy sensors, updates labels and guides completion', () => {
-    const level = CHAPTER_1_LEVELS[6];
+    const level = CHAPTER_1_LEVELS[7];
     const saved = cloneBrain(level.initialBrain);
     saved.nodes[0].label = 'Branch Ahead';
     saved.nodes[0].icon = 'legacy';
@@ -83,7 +83,7 @@ describe('Climbing Home campaign', () => {
   });
 
   it('migrates legacy placeable bias nodes onto the fixed ring’s bias input and drops them elsewhere', () => {
-    const ring = CHAPTER_1_LEVELS[10];
+    const ring = CHAPTER_1_LEVELS[5];
     const saved = {
       nodes: [
         ...ring.initialBrain.nodes.filter(n => n.kind !== 'bias'),
@@ -101,7 +101,7 @@ describe('Climbing Home campaign', () => {
     expect(migrated.wires.find(w => w.fromNode === 'power')?.weight).toBe(1);
     expect(runCanopySimulation(ring, migrated).finalWorld.status).toBe('won');
 
-    const boughs = CHAPTER_1_LEVELS[6];
+    const boughs = CHAPTER_1_LEVELS[7];
     const saved5 = cloneBrain(starterBrain(boughs));
     saved5.nodes.push({ id: 'bias_1', kind: 'bias', biasValue: 1, x: 350, y: 258 });
     saved5.wires.push(wire('bias_1', 'out_turnR', 1));
@@ -111,7 +111,7 @@ describe('Climbing Home campaign', () => {
   });
 
   it('places the fixed ring’s bias tile in the left input column', () => {
-    const ring = CHAPTER_1_LEVELS[10];
+    const ring = CHAPTER_1_LEVELS[5];
     const { pieces } = boardLayout(starterBrain(ring), { width: 632, height: 364 });
     const ahead = pieces.find(p => p.node.id === 'in_ahead')!;
     const power = pieces.find(p => p.node.id === 'power')!;
@@ -122,7 +122,7 @@ describe('Climbing Home campaign', () => {
   });
 
   it('supports bundle-dragging wires from connected input ports while preserving weights and rules', () => {
-    const level = CHAPTER_1_LEVELS[8];
+    const level = CHAPTER_1_LEVELS[11];
     const base = addBlock(level.initialBrain, 'neuron');
     const n = base.nodes.at(-1)!;
     const bundle = [wire('in_right', 'out_turnR', 1), wire('in_ahead', 'out_turnR', -1)];
@@ -204,7 +204,7 @@ describe('Climbing Home campaign', () => {
   });
 
   it('does not spoil bonus stars once a winning circuit is already built', () => {
-    const ring = CHAPTER_1_LEVELS[10];
+    const ring = CHAPTER_1_LEVELS[5];
     const reverse = cloneBrain(ring.hintSolution);
     reverse.wires = reverse.wires.map(w => w.toNode === 'out_turnR' ? wire(w.fromNode, 'out_turnL', w.weight) : w);
     const first = runCanopySimulation(ring, reverse).finalWorld;
@@ -214,13 +214,13 @@ describe('Climbing Home campaign', () => {
   });
 
   it('cuts idle and cycling failures short but plays every winning step, including owl pauses', () => {
-    const turn = CHAPTER_1_LEVELS[6];
+    const turn = CHAPTER_1_LEVELS[7];
     const stuck = starterBrain(turn);
     const steps = playback(turn, stuck);
     expect(steps.at(-1)?.tick).toBeLessThan(turn.maxTicks);
     expect(steps.at(-1)?.failReason).toBe('timeout');
     const fork = CHAPTER_1_LEVELS[12];
-    const looping = playback(fork, CHAPTER_1_LEVELS[11].hintSolution);
+    const looping = playback(fork, CHAPTER_1_LEVELS[6].hintSolution);
     expect(looping.at(-1)?.failReason).toBe('timeout');
     expect(looping.at(-1)!.tick).toBeLessThan(fork.maxTicks / 2);
     expect(looping.filter(w => w.ladybug.action === 'turnR').length).toBeGreaterThanOrEqual(4);
