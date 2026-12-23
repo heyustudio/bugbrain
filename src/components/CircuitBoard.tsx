@@ -7,7 +7,7 @@ import { BoardTools, pieceName } from './BoardTools';
 import { Piece, Socket, wireCurve } from './boardLayout';
 import { Icon, Round } from './Controls';
 import { Symbol } from './Symbols';
-import { Guide, HintBubble } from './Guide';
+import { ControlHand, Guide, HintBubble } from './Guide';
 import { SparkMarks, Sparks } from './Sparks';
 import { useBoard } from './useBoard';
 import '../styles/board.css';
@@ -169,10 +169,16 @@ export function CircuitBoard({ brain, level, world, signals, onEdit, onPreview, 
   const { layout, board, selected, clear, handlers } = editor;
   const tutorial = level.tutorial === 'wire' ||
     (level.tutorial === 'weight' && (cue.action === 'adjust' || cue.action === 'join' && cue.link.weight < 0)) ||
-    (level.tutorial === 'threshold' && cue.action === 'adjust' && cue.part.kind === 'node') ||
+    level.tutorial === 'threshold' ||
     (level.tutorial === 'loop' && cue.action === 'join' && cue.link.fromNode === cue.link.toNode);
-  const showHand = !editor.cursor && !editor.rewiring && (!editor.source || cue.action === 'join') && !selected && !editor.moving
-    && (hint || (!world.tick && tutorial));
+  const guiding = hint || (!world.tick && tutorial);
+  const idle = !editor.cursor && !editor.rewiring && !selected && !editor.moving;
+  const adjustTarget = selected && guiding && cue.action === 'adjust' && cue.part.id === selected.id ? cue.value : undefined;
+  const removeTarget = !!(selected && hint && cue.action === 'remove' && cue.part.id === selected.id);
+  const loopTarget = !!(selected && guiding && cue.action === 'join' && cue.link.fromNode === selected.id && cue.link.toNode === selected.id);
+  const toolGuided = adjustTarget !== undefined || removeTarget || loopTarget;
+  const showHand = !editor.cursor && !editor.rewiring && (!editor.source || cue.action === 'join') && !toolGuided && !editor.moving
+    && guiding;
   const tip = world.status === 'failed' && cue.action === 'join' ? { ...cue, tip: level.hint } : cue;
   const guideWire = (cue.action === 'adjust' || cue.action === 'remove') && cue.part.kind === 'wire'
     ? cue.part.id : undefined;
@@ -180,6 +186,7 @@ export function CircuitBoard({ brain, level, world, signals, onEdit, onPreview, 
   const running = world.status === 'running';
   const palette: PaletteBlockKind[] = level.palette;
   const go = failed ? 'Reset' : playing ? 'Pause' : running ? 'Resume' : 'Play';
+  const showRunHand = idle && (hint || level.tutorial === 'wire' || level.tutorial === 'threshold') && cue.action === 'run' && !world.tick;
 
   return (
     <div className="board-controls" {...editor.events}>
@@ -201,20 +208,25 @@ export function CircuitBoard({ brain, level, world, signals, onEdit, onPreview, 
       </div>
       {selected &&
         <BoardTools key={selected.id} brain={brain} part={selected} level={level} onEdit={onEdit} onPause={onPause}
-          target={(hint || tutorial) && cue.action === 'adjust' && cue.part.id === selected.id ? cue.value : undefined}
+          target={adjustTarget}
+          removeTarget={removeTarget}
+          loopTarget={loopTarget}
           commit={editor.commit} preview={editor.setPreview} onDone={clear}/>}
       <div className="edit-actions" onPointerDownCapture={onPause}>
         {palette.map(tool => (
-          <button key={tool} className={`supply ${tool} ${hint && cue.action === 'add' && cue.tool === tool ? 'inviting' : ''}`} {...handlers({ kind: 'tray', tool })}
+          <button key={tool} className={`supply ${tool}`} {...handlers({ kind: 'tray', tool })}
             aria-label={`Add ${tool}`} data-testid={`add-tool-${tool}`}>
             <span className="core"><Sparks value={1} slots/></span>
             <Icon name="add"/>
+            {idle && guiding && cue.action === 'add' && cue.tool === tool && <ControlHand/>}
           </button>
         ))}
       </div>
-      <Round className={`go ${(level.tutorial === 'wire' || hint) && cue.action === 'run' && !world.tick ? 'inviting' : ''}`}
+      <Round className="go"
         data-testid="play-pause-btn" label={go} tone={failed || playing ? 'gold' : 'green'}
-        icon={failed ? 'restart' : playing ? 'pause' : 'play'} onClick={() => { clear(); onToggle(); }}/>
+        icon={failed ? 'restart' : playing ? 'pause' : 'play'} onClick={() => { clear(); onToggle(); }}>
+        {showRunHand && <ControlHand/>}
+      </Round>
       <div className="run-actions">
         {running ? (
           <Round icon="restart" label="Reset" data-testid="reset-btn" onClick={onReset}/>

@@ -4,6 +4,7 @@ import { BrainGraph, BrainNode } from '../engine/types';
 import { discard, Part, settings, tune, wire } from '../game/circuits';
 import { CanopyLevelSpec } from '../game/types';
 import { Round } from './Controls';
+import { ControlHand, SliderHand } from './Guide';
 import { Sparks } from './Sparks';
 
 export function pieceName(node: BrainNode) {
@@ -22,15 +23,18 @@ interface Props {
   onPause: () => void;
   onDone: () => void;
   target?: number;
+  removeTarget?: boolean;
+  loopTarget?: boolean;
 }
 
-export function BoardTools({ level, brain, part, commit, preview, onEdit, onPause, onDone, target }: Props) {
+export function BoardTools({ level, brain, part, commit, preview, onEdit, onPause, onDone, target, removeTarget, loopTarget }: Props) {
   const [position, setPosition] = useState<number>();
   const sliding = useRef(false);
   const node = part.kind === 'node' && brain.nodes.find(n => n.id === part.id);
   const scale = settings(level, brain, part);
   const choices = scale?.values ?? [];
   const index = position ?? (scale ? choices.indexOf(scale.value) : 0);
+  const targetIndex = target !== undefined ? choices.indexOf(target) : -1;
   const canLoop = node && node.kind === 'neuron' && level.allowSelfLoop &&
     !brain.wires.some(w => w.fromNode === node.id && w.toNode === node.id);
 
@@ -52,7 +56,7 @@ export function BoardTools({ level, brain, part, commit, preview, onEdit, onPaus
             const label = `${value > 0 ? '+' : ''}${value} ${Math.abs(value) === 1 ? 'spark' : 'sparks'}`;
             return (
               <button key={value} type="button"
-                className={`weight-btn ${value < 0 ? 'negative' : 'positive'} ${active ? 'active' : ''} ${target === value ? 'goal' : ''}`}
+                className={`weight-btn ${value < 0 ? 'negative' : 'positive'} ${active ? 'active' : ''}`}
                 data-testid={`weight-btn-${value}`}
                 aria-label={label} aria-pressed={active}
                 onClick={() => {
@@ -61,6 +65,7 @@ export function BoardTools({ level, brain, part, commit, preview, onEdit, onPaus
                   else onDone();
                 }}>
                 <Sparks value={value} signed/>
+                {target === value && !active && <ControlHand/>}
               </button>
             );
           })}
@@ -72,7 +77,7 @@ export function BoardTools({ level, brain, part, commit, preview, onEdit, onPaus
           <div className="rail">
             <span className="fill"/>
             {choices.map((value, i) =>
-              <span key={value} className={`notch ${index === i ? 'active' : ''} ${target === value ? 'goal' : ''}`}
+              <span key={value} className={`notch ${index === i ? 'active' : ''}`}
                 style={{ left: (100 * i / (choices.length - 1)) + '%' }}>
                 <Sparks value={value} slots/>
               </span>
@@ -80,6 +85,9 @@ export function BoardTools({ level, brain, part, commit, preview, onEdit, onPaus
             <span className="thumb">
               <Sparks value={choices[index]} slots filled={choices[index]}/>
             </span>
+            {targetIndex >= 0 && targetIndex !== index && position === undefined && (
+              <SliderHand from={index} to={targetIndex} count={choices.length}/>
+            )}
           </div>
           <input type="range" min={0} max={choices.length - 1} step={1} value={index}
             data-testid={`${scale.property}-slider`} aria-label={scale.property}
@@ -104,9 +112,13 @@ export function BoardTools({ level, brain, part, commit, preview, onEdit, onPaus
         </div>
       ))}
       {canLoop && node && <Round icon="loop" tone="green" label="Loop back"
-        onClick={() => commit({ ...brain, wires: [...brain.wires, wire(node.id, node.id)] }, 'connect')}/>}
+        onClick={() => commit({ ...brain, wires: [...brain.wires, wire(node.id, node.id)] }, 'connect')}>
+        {loopTarget && <ControlHand/>}
+      </Round>}
       <Round label={part.kind === 'wire' ? 'Remove wire' : 'Remove block'} icon="bin"
-        data-testid={`delete-${part.kind}-btn`} onClick={() => commit(discard(brain, part), 'remove')}/>
+        data-testid={`delete-${part.kind}-btn`} onClick={() => commit(discard(brain, part), 'remove')}>
+        {removeTarget && <ControlHand/>}
+      </Round>
     </div>
   );
 }

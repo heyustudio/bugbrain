@@ -139,7 +139,7 @@ export function stepCanopyWorld(
   let failReason: CanopyWorldState['failReason'] = null;
 
   const attemptingAction =
-    (turnLOn && !turnROn) || (turnROn && !turnLOn) || walkOn;
+    walkOn || (turnLOn && !turnROn) || (turnROn && !turnLOn);
 
   // Hawk check: moving or turning while under the hawk's shadow gets spotted!
   if (sensors.skyShadow === 1) {
@@ -151,12 +151,6 @@ export function stepCanopyWorld(
       action = 'freeze';
       tucked = true;
     }
-  } else if (turnLOn && !turnROn) {
-    nextDir = ((curDir + 3) % 4) as Direction;
-    action = 'turnL';
-  } else if (turnROn && !turnLOn) {
-    nextDir = ((curDir + 1) % 4) as Direction;
-    action = 'turnR';
   } else if (walkOn) {
     const vec = DIR_VECTORS[curDir];
     const targetGx = curGx + vec.dx;
@@ -174,6 +168,12 @@ export function stepCanopyWorld(
       nextGy = targetGy;
       action = 'walk';
     }
+  } else if (turnLOn && !turnROn) {
+    nextDir = ((curDir + 3) % 4) as Direction;
+    action = 'turnL';
+  } else if (turnROn && !turnLOn) {
+    nextDir = ((curDir + 1) % 4) as Direction;
+    action = 'turnR';
   }
 
   // Eat any aphid on the new tile

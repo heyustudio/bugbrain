@@ -107,6 +107,86 @@ function TapHand({ point, height }: { point: Point; height: number }) {
   );
 }
 
+export function ControlHand({ height = 46 }: { height?: number }) {
+  return (
+    <span aria-hidden="true" className="hand-anchor tap-guide control-hand">
+      <span className="hand-ring"/>
+      <span className="hand-motion">
+        <HandSprite height={height}/>
+      </span>
+    </span>
+  );
+}
+
+export function SliderHand({ from, to, count, height = 46 }: {
+  from: number;
+  to: number;
+  count: number;
+  height?: number;
+}) {
+  const anchorRef = useRef<HTMLSpanElement>(null);
+  const motionRef = useRef<HTMLSpanElement>(null);
+  const ringRef = useRef<HTMLSpanElement>(null);
+  const span = Math.max(1, count - 1);
+  const startPct = (100 * from) / span;
+  const endPct = (100 * to) / span;
+
+  useLayoutEffect(() => {
+    const anchor = anchorRef.current;
+    const motion = motionRef.current;
+    const ring = ringRef.current;
+    if (!anchor || !motion || !ring) return;
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    anchor.style.left = `${reduced ? endPct : startPct}%`;
+    anchor.style.top = '50%';
+    anchor.style.opacity = reduced ? '1' : '0';
+    motion.style.transform = reduced ? 'scale(1)' : 'scale(1.12)';
+    ring.style.opacity = '0';
+  }, [startPct, endPct]);
+
+  useEffect(() => {
+    const anchor = anchorRef.current;
+    const motion = motionRef.current;
+    const ring = ringRef.current;
+    if (!anchor || !motion || !ring) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+
+    let raf = 0;
+    let origin = 0;
+    const delayMs = 210;
+
+    const tick = (now: number) => {
+      if (!origin) origin = now;
+      const elapsed = now - origin - delayMs;
+      if (elapsed < 0) {
+        anchor.style.left = `${startPct}%`;
+        anchor.style.opacity = '0';
+        motion.style.transform = 'scale(1.12)';
+        ring.style.opacity = '0';
+      } else {
+        const frame = swipeFrame(elapsed);
+        anchor.style.left = `${startPct + (endPct - startPct) * frame.progress}%`;
+        anchor.style.opacity = String(frame.opacity);
+        motion.style.transform = `scale(${frame.scale})`;
+        ring.style.opacity = frame.pressed ? String(frame.opacity * 0.85) : '0';
+      }
+      raf = requestAnimationFrame(tick);
+    };
+
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [startPct, endPct]);
+
+  return (
+    <span aria-hidden="true" ref={anchorRef} className="hand-anchor tracing slider-hand">
+      <span ref={ringRef} className="hand-ring tracing-ring"/>
+      <span ref={motionRef} className="hand-motion">
+        <HandSprite height={height}/>
+      </span>
+    </span>
+  );
+}
+
 function TracingHand({ path, point, height }: {
   path: string;
   point: (t: number) => Point;

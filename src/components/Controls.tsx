@@ -47,7 +47,8 @@ type RoundProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 export function Round({ label, icon, children, className = '', tone = 'wood', ...props }: RoundProps) {
   return (
     <button type="button" className={`round ${tone} ${className}`} title={label} aria-label={label} {...props}>
-      {icon ? <Icon name={icon} /> : children}
+      {icon && <Icon name={icon} />}
+      {children}
     </button>
   );
 }

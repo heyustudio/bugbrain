@@ -122,19 +122,41 @@ export function rewireInputPort(
   };
 }
 
+function pointToSegment(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
+  const vx = bx - ax, vy = by - ay;
+  const len2 = vx * vx + vy * vy;
+  if (!len2) return Math.hypot(px - ax, py - ay);
+  const t = Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / len2));
+  return Math.hypot(px - (ax + t * vx), py - (ay + t * vy));
+}
+
 export function addBlock(graph: BrainGraph, kind: PaletteBlockKind, layout?: BrainGraph): BrainGraph {
   const movable = graph.nodes.filter(n => !n.fixed);
-  // A tap uses the level designer's spacing, without supplying the wiring
-  // or threshold. A drag still places the part wherever the player drops it.
+  const byId = new Map(graph.nodes.map(n => [n.id, n]));
+  const segments = graph.wires
+    .map(w => [byId.get(w.fromNode), byId.get(w.toNode)] as const)
+    .filter((pair): pair is [BrainNode, BrainNode] => !!pair[0] && !!pair[1] && pair[0] !== pair[1]);
+  // A tap prefers the level designer's spacing if clear, without supplying wiring or threshold.
   const spot = layout?.nodes.filter(n => !n.fixed && n.kind === kind)[movable.filter(n => n.kind === kind).length];
-  const spaces = [
-    [360, 175], [425, 54], [425, 290], [260, 56], [260, 290], [240, 175], [480, 175],
+  const spaces: [number, number][] = [
+    ...(spot ? [[spot.x, spot.y] as [number, number]] : []),
+    [360, 175], [360, 115], [360, 235], [425, 62], [425, 288], [295, 62], [295, 288],
+    [255, 175], [465, 175], [360, 58], [360, 292],
   ];
-  const distance = ([x, y]: number[]) => Math.min(...movable.map(n => Math.hypot(n.x - x, n.y - y)));
-  const [x, y] = spaces.reduce((best, point) => distance(point) > distance(best) ? point : best);
+  const anchor = spot ?? { x: 360, y: 175 };
+  const score = ([x, y]: [number, number]) => {
+    const nodeGap = movable.length ? Math.min(...movable.map(n => Math.hypot(n.x - x, n.y - y))) : 120;
+    const wireGap = segments.length
+      ? Math.min(...segments.map(([a, b]) => pointToSegment(x, y, a.x, a.y, b.x, b.y)))
+      : 120;
+    const clear = nodeGap >= 82 && wireGap >= 46;
+    const dist = Math.hypot(x - anchor.x, y - anchor.y);
+    return (clear ? 1000 : 0) + Math.min(nodeGap, 110) * 1.4 + Math.min(wireGap, 72) * 1.8 - dist * .35;
+  };
+  const [x, y] = spaces.reduce((best, point) => score(point) > score(best) ? point : best);
   let serial = 1;
   while (graph.nodes.some(n => n.id === `${kind}_${serial}`)) serial++;
-  const node: BrainNode = { id: `${kind}_${serial}`, kind, x: spot?.x ?? x, y: spot?.y ?? y };
+  const node: BrainNode = { id: `${kind}_${serial}`, kind, x, y };
   if (kind === 'neuron') node.threshold = 1;
   return { ...graph, nodes: [...graph.nodes, node] };
 }

@@ -69,29 +69,117 @@ export function boardLayout({ nodes, wires }: BrainGraph, { width, height }: Siz
   return { pieces, sockets, curves, stud, large, height };
 }
 
+function sampleWires(
+  graph: BrainGraph,
+  curves: Map<string, ReturnType<typeof wireCurve>>,
+  ignoreNodeId?: string,
+): Point[] {
+  const pts: Point[] = [];
+  for (const w of graph.wires) {
+    if (ignoreNodeId && (w.fromNode === ignoreNodeId || w.toNode === ignoreNodeId)) continue;
+    const curve = curves.get(w.id);
+    if (!curve) continue;
+    for (let i = 0; i <= 24; i++) pts.push(curve.point(i / 24));
+    pts.push({ x: curve.x, y: curve.y });
+  }
+  return pts;
+}
+
+function wireClearance(x: number, y: number, blockWidth: number, stud: number, wirePts: Point[]): number {
+  if (!wirePts.length) return Infinity;
+  const rBody = blockWidth / 2 + 6;
+  const rStud = stud / 2 + 6;
+  const half = blockWidth / 2;
+  let minGap = Infinity;
+  for (const q of wirePts) {
+    const gBody = Math.hypot(x - q.x, y - q.y) - rBody;
+    const gIn = Math.hypot(x - half - q.x, y - q.y) - rStud;
+    const gOut = Math.hypot(x + half - q.x, y - q.y) - rStud;
+    const g = Math.min(gBody, gIn, gOut);
+    if (g < minGap) minGap = g;
+  }
+  return minGap;
+}
+
 // A release on another block should never bury its sockets. Snap to the
 // nearest free spot beside the existing pieces, or reject a full board.
-export function settleBlock(graph: BrainGraph, id: string, size: Size): BrainGraph | undefined {
-  const { pieces, stud } = boardLayout(graph, size);
+// When placing a newly added block (avoidWires = true), also do best-effort
+// avoidance of existing wires and crowded centers.
+export function settleBlock(
+  graph: BrainGraph,
+  id: string,
+  size: Size,
+  options?: { avoidWires?: boolean },
+): BrainGraph | undefined {
+  const avoidWires = !!options?.avoidWires;
+  const { pieces, curves, stud } = boardLayout(graph, size);
   const block = pieces.find(p => p.node.id === id)!;
   const others = pieces.filter(p => p !== block && !p.node.fixed);
   const dx = (p: Piece) => (p.width + block.width) / 2 + stud + 6;
   const dy = (p: Piece) => (p.height + block.height) / 2 + 6;
   const free = (x: number, y: number) => others.every(p =>
     Math.abs(x - p.x) >= dx(p) - .5 || Math.abs(y - p.y) >= dy(p) - .5);
-  if (free(block.x, block.y)) return graph;
 
-  const left = pieces.find(p => p.node.fixed)!.width + block.width / 2 + stud * 1.52;
+  const wirePts = sampleWires(graph, curves, id);
+  const initialWireGap = wireClearance(block.x, block.y, block.width, stud, wirePts);
+  if (free(block.x, block.y) && (!avoidWires || initialWireGap >= 4)) return graph;
+
+  const fixedPiece = pieces.find(p => p.node.fixed);
+  const left = (fixedPiece?.width ?? 0) + block.width / 2 + stud * 1.52;
+  const right = size.width - left;
   const top = block.height / 2;
-  const xs = [block.x, left, size.width - left, ...others.flatMap(p => [p.x - dx(p), p.x + dx(p)])];
-  const ys = [block.y, top, size.height - top, ...others.flatMap(p => [p.y - dy(p), p.y + dy(p)])];
+  const bottom = size.height - top;
+  if (left > right + 1 || top > bottom + 1) return undefined;
+
+  const clampX = (x: number) => clamp(x, left, right);
+  const clampY = (y: number) => clamp(y, top, bottom);
+  const xs = new Set<number>([clampX(block.x), clampX(size.width / 2), left, right]);
+  const ys = new Set<number>([clampY(block.y), clampY(size.height / 2), top, bottom]);
+  for (const p of others) {
+    xs.add(p.x - dx(p));
+    xs.add(p.x + dx(p));
+    ys.add(p.y - dy(p));
+    ys.add(p.y + dy(p));
+  }
+  const cols = avoidWires ? 11 : 7;
+  const rows = avoidWires ? 9 : 7;
+  for (let i = 0; i <= cols; i++) xs.add(left + (right - left) * i / cols);
+  for (let j = 0; j <= rows; j++) ys.add(top + (bottom - top) * j / rows);
+
+  const blockMargin = (x: number, y: number) => {
+    if (!others.length) return 40;
+    let best = Infinity;
+    for (const p of others) {
+      const m = Math.max(Math.abs(x - p.x) - dx(p), Math.abs(y - p.y) - dy(p));
+      if (m < best) best = m;
+    }
+    return best;
+  };
+
   let best: Point | undefined;
-  let distance = Infinity;
+  let bestClear = false;
+  let bestScore = -Infinity;
+
   for (const x of xs) for (const y of ys) {
-    if (x < left || y < top || x > size.width - left || y > size.height - top || !free(x, y)) continue;
-    const d = Math.hypot(x - block.x, y - block.y);
-    if (d < distance) {
-      distance = d;
+    if (x < left - .5 || y < top - .5 || x > right + .5 || y > bottom + .5 || !free(x, y)) continue;
+    const dist = Math.hypot(x - block.x, y - block.y);
+    const wGap = wireClearance(x, y, block.width, stud, wirePts);
+    if (!avoidWires) {
+      const score = -dist + Math.min(wGap, 10) * .05;
+      if (score > bestScore) {
+        bestScore = score;
+        best = { x: x * 720 / size.width, y: y * 350 / size.height };
+      }
+      continue;
+    }
+    const clear = wGap >= 0;
+    const bGap = Math.max(0, blockMargin(x, y));
+    const score = clear
+      ? Math.min(wGap, 22) * 1.4 + Math.min(bGap, 32) * .7 - dist * .42
+      : wGap * 3 + Math.min(bGap, 24) * .4 - dist * .15;
+    if ((clear && !bestClear) || (clear === bestClear && score > bestScore)) {
+      bestClear = clear;
+      bestScore = score;
       best = { x: x * 720 / size.width, y: y * 350 / size.height };
     }
   }

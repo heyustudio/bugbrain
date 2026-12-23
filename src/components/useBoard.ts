@@ -153,7 +153,7 @@ export function useBoard(brain: BrainGraph, onEdit: (graph: BrainGraph) => void,
   function tap(item: Source) {
     if (item.kind === 'tray') {
       const next = addBlock(brain, item.tool, hintSolution);
-      return place(next, next.nodes.at(-1)!.id);
+      return place(next, next.nodes.at(-1)!.id, true);
     }
     if (item.kind === 'socket') {
       if (source && item.port.direction !== source.direction) return connect(source, item.port);
@@ -172,8 +172,8 @@ export function useBoard(brain: BrainGraph, onEdit: (graph: BrainGraph) => void,
     sfx.click();
   }
 
-  function place(next: BrainGraph, id: string) {
-    const settled = settleBlock(next, id, size);
+  function place(next: BrainGraph, id: string, avoidWires = false) {
+    const settled = settleBlock(next, id, size, { avoidWires });
     if (settled) return commit(settled, 'place');
     sfx.bonk();
     clear();

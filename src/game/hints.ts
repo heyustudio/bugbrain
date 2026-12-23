@@ -14,10 +14,13 @@ export type Hint =
 function joinTip({ fromNode: from, toNode: to, weight }: BrainWire, level: CanopyLevelSpec) {
   if (from === to) return 'Loop back to remember.';
   if (to === 'memory') return from === 'in_dew' ? 'Clear the loop with a pink wire.' : 'Send a berry spark into memory.';
-  if (from === 'memory') return to === 'out_turnL' ? 'Let the memory start a left turn.' : 'A memory stops the right turn.';
+  if (from === 'memory') {
+    if (weight < 0) return to === 'out_turnR' ? 'A memory stops the right turn.' : 'A memory stops the left turn.';
+    return to === 'out_turnL' ? 'Let the memory start a left turn.' : 'Let the memory start a right turn.';
+  }
   if (from === 'both') {
-    if (to === 'out_turnL') return 'Turn left when both sparks meet.';
-    return weight < 0 ? 'Stop the right turn when both sparks meet.' : 'Turn right when both sparks meet.';
+    if (weight < 0) return to === 'out_turnR' ? 'Stop the right turn when both sparks meet.' : 'Stop the left turn when both sparks meet.';
+    return to === 'out_turnL' ? 'Turn left when both sparks meet.' : 'Turn right when both sparks meet.';
   }
   if (to === 'both') return 'Feed both clues into one neuron.';
   if (to === 'out_walk') {
@@ -26,6 +29,11 @@ function joinTip({ fromNode: from, toNode: to, weight }: BrainWire, level: Canop
   }
   if (from === 'in_shadow') return 'Hold this turn in the shadow.';
   if (from === 'in_ahead') return 'Brake the turn on straight paths.';
+  if (from === 'in_right' && to === 'out_turnL' && weight < 0) return 'Brake Left when Right is open.';
+  if (from === 'in_left' && to === 'out_turnR' && weight < 0) return 'Brake Right when Left is open.';
+  if (from === 'in_berry' && to === 'out_turnR' && weight < 0) return 'Stop turning right at a berry.';
+  if (from === 'in_berry' && to === 'out_turnL') return 'Turn left when Ruby reaches a berry.';
+  if (from === 'power' && to === 'out_turnR') return 'Keep a turn ready for any edge.';
   if (from === 'in_right' && to === 'out_turnR') return 'Turn when Ruby sees a right branch.';
   if (from === 'in_left' && to === 'out_turnL') return 'Turn when Ruby sees a left branch.';
   return level.hint;
@@ -61,6 +69,18 @@ export function nextHint(level: CanopyLevelSpec, brain: BrainGraph, finish?: Can
   const missing = template.nodes.find(n => !n.fixed && !aliases.has(n.id));
   if (missing) return { action: 'add', tool: missing.kind as PaletteBlockKind };
   if (spare) return { action: 'remove', part: { kind: 'node', id: spare.id } };
+  // Tune a newly placed neuron's threshold before wiring into it so players
+  // immediately learn how to set its spark slots when neurons first unlock.
+  for (const part of template.nodes) {
+    if (part.fixed) continue;
+    const match = brain.nodes.find(n => n.id === aliases.get(part.id))!;
+    const value = part.threshold!;
+    const current = match.threshold!;
+    if (value !== current) return {
+      action: 'adjust', part: { kind: 'node', id: match.id }, value,
+      signed: false, up: value > current,
+    };
+  }
   const expected = template.wires.map(link => {
     const from = aliases.get(link.fromNode) ?? link.fromNode;
     const to = aliases.get(link.toNode) ?? link.toNode;
@@ -77,16 +97,6 @@ export function nextHint(level: CanopyLevelSpec, brain: BrainGraph, finish?: Can
     if (current.weight !== link.weight) return {
       action: 'adjust', part: { kind: 'wire', id: current.id }, value: link.weight,
       signed: true, up: link.weight > current.weight,
-    };
-  }
-  for (const part of template.nodes) {
-    if (part.fixed) continue;
-    const match = brain.nodes.find(n => n.id === aliases.get(part.id))!;
-    const value = part.threshold!;
-    const current = match.threshold!;
-    if (value !== current) return {
-      action: 'adjust', part: { kind: 'node', id: match.id }, value,
-      signed: false, up: value > current,
     };
   }
   const extra = brain.wires.find(w => !expected.some(link => matches(w, link)));

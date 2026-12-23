@@ -24,9 +24,8 @@ describe('Climbing Home saves', () => {
     expect(saved).toMatchObject({ progress, muted: true, unlockedIndex: 2, storySeen: false, reunionSeen: false });
     expect(totalStars(saved.progress)).toBe(15);
     saveChanges(skipLevel(saved, levels[1])!);
-    expect(loadCampaign().unlockedIndex).toBe(4);
-    saveChanges(clearLevel(loadCampaign(), levels[3], levels[3].hintSolution, 7));
-    saveChanges(clearLevel(loadCampaign(), levels[4], levels[4].hintSolution, 10));
+    expect(loadCampaign().unlockedIndex).toBe(6);
+    saveChanges(clearLevel(loadCampaign(), levels[5], levels[5].hintSolution, 10));
     expect(loadCampaign().unlockedIndex).toBe(7);
   });
 

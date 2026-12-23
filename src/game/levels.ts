@@ -82,11 +82,10 @@ type Plan = Pick<CanopyLevelSpec, 'id' | 'title' | 'scenery' | 'briefing' | 'hin
 };
 
 // Tools unlock monotonically up the oak and are never taken away once earned:
-// L1-2: +1 wire | L3-10: -1/+1 | L11-14: +Neuron | L15: -2/+2 | L16-20: +Self-loop
+// L1-4: +1 wire | L5-12: -1/+1 | L13-16: +Neuron | L17-20: +Self-loop
 function unlockedWeights(index: number): DiscreteWeight[] {
-  if (index <= 2) return [1];
-  if (index <= 14) return [-1, 1];
-  return [-2, -1, 1, 2];
+  if (index <= 4) return [1];
+  return [-1, 1];
 }
 
 function level(plan: Plan, i: number): CanopyLevelSpec {
@@ -101,8 +100,8 @@ function level(plan: Plan, i: number): CanopyLevelSpec {
     maxTicks: plan.maxTicks ?? Math.max(18, plan.par.maxTicks * 2),
     allowedWeights: unlockedWeights(index),
     allowDecay: false,
-    palette: index >= 11 ? ['neuron'] : [],
-    allowSelfLoop: index >= 16,
+    palette: index >= 13 ? ['neuron'] : [],
+    allowSelfLoop: index >= 17,
     initialBrain: { nodes: fixed, wires: [] },
     starter: starter && board(starter),
     hintSolution: board(hintSolution),
@@ -115,30 +114,29 @@ function level(plan: Plan, i: number): CanopyLevelSpec {
 const walk = wire('in_ahead', 'out_walk');
 const right = wire('in_right', 'out_turnR');
 const left = wire('in_left', 'out_turnL');
-const straightR = wire('in_ahead', 'out_turnR', -1);
-const straightL = wire('in_ahead', 'out_turnL', -1);
 const wait = wire('in_shadow', 'out_walk', -1);
 const waitR = wire('in_shadow', 'out_turnR', -1);
-const waitL = wire('in_shadow', 'out_turnL', -1);
-const clockwise = [walk, wire('power', 'out_turnR'), straightR];
-const bends = [walk, right, straightR, left, straightL];
-const leftFirst = [walk, left, straightL, wire('power', 'out_turnR'), straightR, wire('in_left', 'out_turnR', -1)];
+const clockwise = [walk, wire('power', 'out_turnR')];
+const preferRight = [walk, right, left, wire('in_right', 'out_turnL', -1)];
 const bothTurns: Output[] = ['out_walk', 'out_turnL', 'out_turnR'];
-const oneTurn: Output[] = ['out_walk', 'out_turnR'];
+const oneTurnR: Output[] = ['out_walk', 'out_turnR'];
 const sides: Input[] = ['in_ahead', 'in_left', 'in_right'];
 const circuit = (wires: BrainWire[], ...nodes: BrainNode[]): BrainGraph => ({ nodes, wires });
 const remember = [wire('in_berry', 'memory'), wire('memory', 'memory')];
 const forget = wire('in_dew', 'memory', -1);
-const steer = [right, straightR, wire('memory', 'out_turnL'), straightL, wire('memory', 'out_turnR', -1)];
-const memory = neuron('memory', 1, 360, 282);
+const steer = [right, wire('memory', 'out_turnL'), wire('memory', 'out_turnR', -1)];
+const memory = neuron('memory', 1, 360, 278);
 const berryLeft = [
   walk, wire('in_left', 'both'), wire('in_berry', 'both'),
-  wire('both', 'out_turnL'), straightL, right, straightR, wire('both', 'out_turnR', -1),
+  wire('both', 'out_turnL'), right, wire('both', 'out_turnR', -1),
 ];
-const outerRight = [walk, right, straightR, left, wire('in_right', 'out_turnL', -1), straightL];
+const berryRight = [
+  walk, wire('in_right', 'both'), wire('in_berry', 'both'),
+  wire('both', 'out_turnR'), left, wire('both', 'out_turnL', -1),
+];
 
 const plans: Plan[] = [
-  // Mossy Roots
+  // Act 1 · Mossy Roots (Pure Topologies, +1 Gold Wires Only)
   {
     id: 'ch1_lv1_full_steam', title: 'First Footing', scenery: 'glade',
     briefing: 'Help Ruby eat every aphid on her way up the oak.',
@@ -150,16 +148,51 @@ const plans: Plan[] = [
     par: { maxBlocks: 0, maxTicks: 6 },
   },
   {
-    id: 'ch1_wrong_way', title: 'Wrong Way, Ruby!', scenery: 'glade',
-    briefing: 'Ruby is facing the edge. Which way is the root?',
+    id: 'ch1_first_bend', title: 'First Corner', scenery: 'glade',
+    briefing: 'The root bends to Ruby’s right. Wire her right eye to turn the corner.',
     hint: 'Match each eye to its arrow.',
-    rows: ['^a##a#a'],
-    sensors: ['in_ahead', 'in_right'], actions: oneTurn,
+    rows: [
+      '>a##',
+      '...a',
+      '...#',
+      '...a',
+    ],
+    sensors: ['in_ahead', 'in_right'], actions: oneTurnR,
     hintSolution: circuit([walk, right]),
     par: { maxBlocks: 0, maxTicks: 7 },
   },
   {
-    id: 'ch1_lv3_eye_in_sky', title: 'Eye in the Sky', scenery: 'glade',
+    id: 'ch1_lv5_new_directions', title: 'Winding Boughs', scenery: 'glade',
+    briefing: 'Two bends in a row—first right, then left.',
+    hint: 'Connect Ahead, Left and Right.',
+    rows: [
+      '>a#...',
+      '..#...',
+      '..a##a',
+    ],
+    sensors: sides, actions: bothTurns,
+    hintSolution: circuit([walk, right, left]),
+    par: { maxBlocks: 0, maxTicks: 9 },
+  },
+  {
+    id: 'ch1_lv4_turn_better', title: 'The Mossy Ring', scenery: 'glade',
+    briefing: 'Circle the brook without side eyes. Which way around takes fewer steps?',
+    lesson: 'Always gives a spark, even at an edge.',
+    hint: 'Wire Always to Turn right.',
+    rows: [
+      '>#a#',
+      'a..#',
+      '#..a',
+      '#a##',
+    ],
+    sensors: ['in_ahead', 'power'], actions: bothTurns,
+    hintSolution: circuit(clockwise),
+    par: { maxBlocks: 0, maxTicks: 14 }, maxTicks: 32,
+  },
+
+  // Act 2 · Brookside Boughs (Owl Brake, Single Branch, Owl Corner, U-Turn)
+  {
+    id: 'ch1_lv3_eye_in_sky', title: 'Eye in the Sky', scenery: 'brook',
     briefing: 'An owl sees every movement in its shadow. Stay still until it passes.',
     lesson: 'A pink wire takes one spark away. Stay still in the owl’s shadow.',
     hint: 'Put a pink brake on Walk.',
@@ -171,102 +204,66 @@ const plans: Plan[] = [
     par: { maxBlocks: 0, maxTicks: 10 },
   },
   {
-    id: 'ch1_first_bend', title: 'First Bend', scenery: 'glade',
-    briefing: 'After turning, Ruby sees the old branch on her right. Stop her from turning back.',
-    lesson: 'Pink wires can brake turns too.',
-    hint: 'Let Ahead brake the turn.',
+    id: 'ch1_single_branch', title: 'Single Branch', scenery: 'brook',
+    briefing: 'At the fork, Left and Right pull equally. Brake Left when Right is open.',
+    lesson: 'Pink wires can break ties at a fork.',
+    hint: 'Put a pink wire from Right to Turn left.',
     rows: [
-      '>a##',
-      '...a',
-      '...#',
-      '...a',
+      '...#...',
+      '>a##...',
+      '...#...',
+      '...a##a',
     ],
-    sensors: ['in_ahead', 'in_right'], actions: oneTurn, showWeightBadges: true,
-    starter: circuit([walk, right]),
-    hintSolution: circuit([walk, right, straightR]),
-    par: { maxBlocks: 0, maxTicks: 7 },
+    sensors: sides, actions: bothTurns, showWeightBadges: true,
+    starter: circuit([walk, right, left]),
+    hintSolution: circuit(preferRight),
+    par: { maxBlocks: 0, maxTicks: 10 },
   },
-
-  // Brookside Boughs
   {
     id: 'ch1_shadow_bend', title: 'Shadow Bend', scenery: 'brook',
-    briefing: 'The owl follows the branch around the corner. Even a turn can give Ruby away.',
-    hint: 'Freeze both feet and turns.',
+    briefing: 'The owl sweeps right across the corner. Even a turn can give Ruby away.',
+    hint: 'Put an owl brake on Walk and Turn right.',
     rows: [
       '>#a##',
       '....a',
       '....#',
       '....a',
     ],
-    sensors: ['in_ahead', 'in_shadow', 'in_right'], actions: oneTurn,
+    sensors: ['in_ahead', 'in_shadow', 'in_right'], actions: oneTurnR,
     hawks: [owl('bend', [.7, -1.7], [6.94, 1.42], 10, 0, .83)],
-    hintSolution: circuit([walk, wait, right, straightR, waitR]),
+    hintSolution: circuit([walk, wait, right, waitR]),
     par: { maxBlocks: 0, maxTicks: 10 },
   },
   {
-    id: 'ch1_lv4_turn_better', title: 'The Mossy Ring', scenery: 'brook',
-    briefing: 'Circle the brook. Which way around takes fewer turns?',
-    lesson: 'Always gives a spark, even at an edge.',
-    hint: 'Brake Always while there’s a path ahead.',
-    rows: [
-      '>#a#',
-      'a..#',
-      '#..a',
-      '#a##',
-    ],
+    id: 'ch1_there_and_back', title: 'There and Back', scenery: 'brook',
+    briefing: 'One aphid sits behind Ruby. Turn twice at the tip to head back.',
+    hint: 'Use Always to turn around at the tip.',
+    rows: ['a##>#a'],
     sensors: ['in_ahead', 'power'], actions: bothTurns,
     hintSolution: circuit(clockwise),
-    par: { maxBlocks: 0, maxTicks: 14 }, maxTicks: 32,
-  },
-  {
-    id: 'ch1_there_and_back', title: 'There and Back', scenery: 'brook',
-    briefing: 'One aphid is behind Ruby. Can the same turn take her all the way around?',
-    hint: 'Turn twice at the tip.',
-    rows: ['a', '#', '#', 'v', 'a', '#', 'a'],
-    sensors: ['in_ahead', 'power'], actions: oneTurn,
-    hintSolution: circuit(clockwise),
-    par: { maxBlocks: 0, maxTicks: 11 },
+    par: { maxBlocks: 0, maxTicks: 9 },
   },
 
-  // Owl’s Hollow
+  // Act 3 · Owl’s Hollow (Creative Loops, Bias, Berry & Double Loop)
   {
-    id: 'ch1_lv5_new_directions', title: 'Winding Boughs', scenery: 'hollow',
-    briefing: 'The boughs bend both ways. Keep going straight whenever you can.',
-    hint: 'Give both turns a brake.',
+    id: 'ch1_loop_spur', title: 'Loop & Spur', scenery: 'hollow',
+    briefing: 'Grab the aphid on the spur, turn around at the tip, and circle the ring.',
+    hint: 'Wire Always to Turn right to turn back at the tip and loop the ring.',
     rows: [
-      '>a#...',
-      '..#..a',
-      '..a..#',
-      '..##a#',
+      '##a#..',
+      '#..#..',
+      'a..#..',
+      '>#a##a',
     ],
-    sensors: sides, actions: bothTurns,
-    hintSolution: circuit(bends),
-    par: { maxBlocks: 0, maxTicks: 13 },
-  },
-  {
-    id: 'ch1_owls_gauntlet', title: 'Owl’s Gauntlet', scenery: 'hollow',
-    briefing: 'Two owls take turns watching the bends. One eye can spot either shadow.',
-    hint: 'Every action needs an owl brake.',
-    rows: [
-      '...#a#a',
-      '...#...',
-      '#a##...',
-      '#......',
-      '^......',
-    ],
-    sensors: ['in_ahead', 'in_shadow', 'in_left', 'in_right'], actions: bothTurns,
-    hawks: [
-      owl('low', [-1.6, 1.6], [4.64, 3.16], 10, 0, .87),
-      owl('high', [2.8, 4.2], [3.6, -2], 12, 8, 1.2),
-    ],
-    hintSolution: circuit([...bends, wait, waitR, waitL]),
-    par: { maxBlocks: 0, maxTicks: 17 },
+    sensors: [...sides, 'power'], actions: bothTurns,
+    hintSolution: circuit(clockwise),
+    par: { maxBlocks: 0, maxTicks: 19 }, maxTicks: 40,
   },
   {
     id: 'ch1_wild_berries', title: 'Wild Berries', scenery: 'hollow',
     briefing: 'Turn right at the first fork. At the berries, choose the left branch instead.',
     lesson: 'Berry lights up when Ruby steps on it.',
-    hint: 'Let Berry switch the turn.',
+    hint: 'Let Berry turn left and brake Turn right.',
     rows: [
       '...#...',
       '>a##...',
@@ -275,30 +272,83 @@ const plans: Plan[] = [
       '..#b##a',
     ],
     sensors: ['in_ahead', 'in_right', 'in_berry'], actions: bothTurns,
-    hintSolution: circuit([walk, right, straightR, wire('in_berry', 'out_turnL'), straightL, wire('in_berry', 'out_turnR', -1)]),
+    hintSolution: circuit([walk, right, wire('in_berry', 'out_turnL'), wire('in_berry', 'out_turnR', -1)]),
     par: { maxBlocks: 0, maxTicks: 11 },
   },
   {
-    id: 'ch1_two_sparks', title: 'Twin Sparks', scenery: 'hollow',
-    briefing: 'One berry sits on a right-only bend. Turn left only when Ruby sees both a berry and a left branch.',
-    lesson: 'Two bolts need two sparks at once.',
-    hint: 'Combine Left and Berry in a two-bolt neuron.',
+    id: 'ch1_brookside_fork', title: 'Canopy Fork', scenery: 'hollow',
+    briefing: 'Visit both arms of the fork. Turn left when you can, and turn right at dead ends.',
+    hint: 'Prefer Left, and let Always turn right at edges.',
     rows: [
-      '##a#b..',
-      '.#..#..',
-      '.#..a..',
-      '.^.#b#a',
+      '...a',
+      '...#',
+      '.a##',
+      '.#.#',
+      '>#.#',
+      '...a',
     ],
-    sensors: [...sides, 'in_berry'], actions: bothTurns, tutorial: 'threshold',
-    starter: circuit([walk, right, straightR, straightL], neuron('both', 1, 360, 302)),
-    hintSolution: circuit(berryLeft, neuron('both', 2, 360, 302)),
-    par: { maxBlocks: 1, maxTicks: 14 },
+    sensors: ['in_ahead', 'in_left', 'power'], actions: bothTurns,
+    hintSolution: circuit([walk, left, wire('power', 'out_turnR'), wire('in_left', 'out_turnR', -1)]),
+    par: { maxBlocks: 0, maxTicks: 17 },
+  },
+  {
+    id: 'ch1_figure_eight', title: 'Figure Eight', scenery: 'hollow',
+    briefing: 'Two loops cross under an owl’s patrol. Wait out the shadow and trace the whole figure eight.',
+    hint: 'Connect both turns and brake Walk for the owl.',
+    rows: [
+      '>#a#...',
+      'a..#...',
+      '#..#...',
+      '####a##',
+      '...#..#',
+      '...#a##',
+    ],
+    sensors: ['in_ahead', 'in_shadow', 'in_left', 'in_right'], actions: bothTurns,
+    hawks: [owl('cross', [3.0, -2.6], [3.5, 8.2], 11, 0, 1.35)],
+    hintSolution: circuit([walk, wait, right, left]),
+    par: { maxBlocks: 0, maxTicks: 27 }, maxTicks: 54,
   },
 
-  // Berry Canopy
+  // Act 4 · Berry Canopy (Neuron Intro, Creative Ring, Spaced Practice, Mix)
+  {
+    id: 'ch1_two_sparks', title: 'Twin Sparks', scenery: 'canopy',
+    briefing: 'One berry sits on a right-only bend. Turn left only when Ruby sees both a berry and a left branch.',
+    lesson: 'Add a neuron and slide to two bolts—two bolts need two sparks at once.',
+    hint: 'Combine Left and Berry in a two-bolt neuron.',
+    rows: [
+      '....#',
+      '..>a#',
+      '#...#',
+      'b##ab',
+      '#....',
+      'a....',
+    ],
+    sensors: [...sides, 'in_berry'], actions: bothTurns, tutorial: 'threshold',
+    starter: circuit([walk, right]),
+    hintSolution: circuit(berryLeft, neuron('both', 2, 360, 155)),
+    par: { maxBlocks: 1, maxTicks: 13 },
+  },
+  {
+    id: 'ch1_crown_ring', title: 'Crown Ring', scenery: 'canopy',
+    briefing: 'A ring with a long tail. Loop back with Always, or circle the ring first for a faster route.',
+    hint: 'Prefer Left at forks, and turn right at other corners.',
+    rows: [
+      '...#a##',
+      '...#..#',
+      '>a##..#',
+      '...#..a',
+      '...#..#',
+      '...####',
+      '...#...',
+      '...a...',
+    ],
+    sensors: [...sides, 'power'], actions: bothTurns,
+    hintSolution: circuit([walk, left, wire('power', 'out_turnR'), wire('in_left', 'out_turnR', -1)]),
+    par: { maxBlocks: 0, maxTicks: 23 }, maxTicks: 48,
+  },
   {
     id: 'ch1_lv2_not_so_fast', title: 'Berry Fork', scenery: 'canopy',
-    briefing: 'A longer branch with another decoy berry. Build a two-bolt neuron from scratch to catch the real fork.',
+    briefing: 'A longer branch with another decoy berry. Build a two-bolt neuron from scratch.',
     hint: 'Combine Left and Berry in a two-bolt neuron.',
     rows: [
       '.#.#',
@@ -314,103 +364,56 @@ const plans: Plan[] = [
     par: { maxBlocks: 1, maxTicks: 13 },
   },
   {
-    id: 'ch1_brookside_fork', title: 'Canopy Fork', scenery: 'canopy',
-    briefing: 'Visit both arms of the fork. Take the shorter arm first to save a few steps.',
-    hint: 'Prefer left. Otherwise turn right at an edge.',
+    id: 'ch1_lv6_canopy_explorer', title: 'Quiet Canopy', scenery: 'canopy',
+    briefing: 'Pause for the owl on the lower bridge, follow left turns up the arch, and turn right only when you see both a berry and a right branch.',
+    hint: 'Freeze Walk for the owl, default Left, and combine Right and Berry in a two-bolt neuron.',
     rows: [
-      '....a',
-      '....#',
-      '..a##',
-      '..#.#',
-      '>a#.#',
-      '....#',
-      '....a',
-    ],
-    sensors: ['in_ahead', 'in_left', 'power'], actions: bothTurns,
-    hintSolution: circuit(leftFirst),
-    par: { maxBlocks: 0, maxTicks: 19 },
-  },
-  {
-    // Mastery #1: Efficiency (0 blocks outer loop, 29t) vs Speed (1 thr=2 neuron shortcut, 14t)
-    id: 'ch1_canopy_shortcut', title: 'Canopy Shortcut', scenery: 'canopy',
-    briefing: 'A long safe rim loops around the west, while a berry fork cuts straight through the leaves.',
-    hint: 'Take the outer rim with direct wires.',
-    rows: [
-      '####..#',
-      '#..#.>#',
-      '#..#..#',
-      '#..#..a',
-      '#..b##b',
-      '#..#...',
-      '##aa...',
-    ],
-    sensors: [...sides, 'in_berry'], actions: bothTurns,
-    hintSolution: circuit(outerRight),
-    speedSolution: circuit(berryLeft, neuron('both', 2, 360, 238)),
-    par: { maxBlocks: 0, maxTicks: 14 }, maxTicks: 46,
-  },
-  {
-    id: 'ch1_double_sparks', title: 'Double Sparks', scenery: 'canopy',
-    briefing: 'Turn around at the berry tip, then steer past both a berry bend and a berry fork.',
-    lesson: 'Tap a wire to double its sparks.',
-    hint: 'Double Right so it survives one brake, and double both Ahead brakes.',
-    rows: [
-      '...#.',
-      'ba<#.',
-      '...#.',
-      '.##b.',
-      '.a...',
-      '#b#a#',
-    ],
-    sensors: [...sides, 'in_berry'], actions: bothTurns, showWeightBadges: true,
-    hintSolution: circuit([
-      walk,
-      left, wire('in_right', 'out_turnL', -1), wire('in_berry', 'out_turnL'), wire('in_ahead', 'out_turnL', -2),
-      wire('in_right', 'out_turnR', 2), wire('in_left', 'out_turnR', -1), wire('in_berry', 'out_turnR', -1), wire('in_ahead', 'out_turnR', -2),
-    ]),
-    par: { maxBlocks: 0, maxTicks: 19 }, maxTicks: 38,
-  },
-
-  // Twilight Crown
-  {
-    id: 'ch1_remember', title: 'Remember the Berry', scenery: 'twilight',
-    briefing: 'The forks look alike. Turn right at the first and remember the berry to turn left at the second.',
-    lesson: 'Loop a spark back to remember a berry.',
-    hint: 'Remember Berry with a one-spark loop.',
-    rows: [
-      '..#..',
-      '>a#..',
-      '..b..',
-      '..#..',
-      '.#a#a',
-    ],
-    sensors: ['in_ahead', 'in_right', 'in_berry'], actions: bothTurns,
-    tutorial: 'loop',
-    starter: circuit([], memory),
-    hintSolution: circuit([walk, ...remember, ...steer], memory),
-    par: { maxBlocks: 1, maxTicks: 9 },
-  },
-  {
-    // Mastery #2: Efficiency (0 blocks outer detour, 23t) vs Speed (1 memory neuron shortcut, 16t)
-    id: 'ch1_lv6_canopy_explorer', title: 'Twilight Bridge', scenery: 'twilight',
-    briefing: 'An owl sweeps across the inner bridge. Follow the far rim, or remember the berry to cut across.',
-    hint: 'Brake Walk for the owl and hug the right rim.',
-    rows: [
-      '>###b#####',
-      '..#..#...#',
-      '.....a...#',
-      '.....#...#',
-      '.....#a#a#',
+      '.a.....',
+      '.#.....',
+      '.b####b',
+      '.#....#',
+      '......a',
+      '>a#####',
+      '......#',
     ],
     sensors: ['in_ahead', 'in_shadow', 'in_left', 'in_right', 'in_berry'], actions: bothTurns,
-    hawks: [owl('bridge', [4.5, 6.2], [5.5, -2.2], 10, 4, 1.35)],
-    hintSolution: circuit([walk, wait, right, straightR]),
-    speedSolution: circuit([
-      walk, wait, ...remember,
-      right, wire('memory', 'out_turnR'), straightR, wire('in_left', 'out_turnR', -1),
-      left, straightL,
-    ], memory),
-    par: { maxBlocks: 0, maxTicks: 16 }, maxTicks: 46,
+    hawks: [owl('canopy', [3.0, 9.2], [3.5, 0.8], 11, 1, 1.3)],
+    hintSolution: circuit([...berryRight, wait], neuron('both', 2, 360, 260)),
+    par: { maxBlocks: 1, maxTicks: 21 },
+  },
+
+  // Act 5 · Twilight Crown (Isolated Memory → Memory Loop → Dew Reset → Cozy Finale)
+  {
+    id: 'ch1_keep_spark', title: 'Keep the Spark', scenery: 'twilight',
+    briefing: 'The berry is far behind the corner. Loop the neuron back to itself so it remembers the spark.',
+    lesson: 'Loop a spark back to remember the berry.',
+    hint: 'Loop the neuron back to itself.',
+    rows: [
+      '>b#a#',
+      '....#',
+      '....a',
+    ],
+    sensors: ['in_ahead', 'in_berry'], actions: oneTurnR, tutorial: 'loop',
+    starter: circuit([walk, wire('in_berry', 'memory'), wire('memory', 'out_turnR')], neuron('memory', 1, 360, 240)),
+    hintSolution: circuit([walk, wire('in_berry', 'memory'), wire('memory', 'memory'), wire('memory', 'out_turnR')], neuron('memory', 1, 360, 240)),
+    par: { maxBlocks: 1, maxTicks: 7 },
+  },
+  {
+    id: 'ch1_remember', title: 'Memory Ring', scenery: 'twilight',
+    briefing: 'Without memory, Ruby circles the ring forever. Remember the berry to break out down the exit branch.',
+    hint: 'Remember Berry with a self-loop, then switch the turn to Left.',
+    rows: [
+      '>#a#.',
+      '#..#.',
+      '#..a.',
+      '#..#.',
+      '##b#.',
+      '#....',
+      'a....',
+    ],
+    sensors: ['in_ahead', 'in_right', 'in_berry'], actions: bothTurns,
+    hintSolution: circuit([walk, ...remember, ...steer], memory),
+    par: { maxBlocks: 1, maxTicks: 15 },
   },
   {
     id: 'ch1_fresh_dew', title: 'Fresh Dew', scenery: 'twilight',
@@ -418,61 +421,35 @@ const plans: Plan[] = [
     lesson: 'Dew lights up when Ruby steps on it.',
     hint: 'Send Dew into memory with a pink wire.',
     rows: [
-      'a.....',
-      '#....#',
-      '#d#a##',
-      '#..#.#',
-      '##.b..',
-      '...#a<',
-      '...#..',
+      '..#...',
+      '>a#...',
+      '..b.##',
+      '..#..#',
+      '.#a#d#',
+      '.....#',
+      '.....a',
     ],
     sensors: ['in_ahead', 'in_right', 'in_berry', 'in_dew'], actions: bothTurns,
     hintSolution: circuit([walk, ...remember, forget, ...steer], memory),
     par: { maxBlocks: 1, maxTicks: 13 },
   },
   {
-    // Mastery #3: Efficiency (0 blocks outer loop, 25t) vs Speed (1 set/reset memory shortcut, 17t)
-    id: 'ch1_misty_boughs', title: 'Misty Boughs', scenery: 'twilight',
-    briefing: 'A decoy waits past the dewdrop. Loop around the misty edge, or take the fast berry shortcut.',
-    hint: 'Brake Walk for the owl and hug the right rim.',
-    rows: [
-      '>##b######',
-      '..#.a....#',
-      '....d....#',
-      '...##....#',
-      '....#a#a##',
-    ],
-    sensors: ['in_ahead', 'in_shadow', 'in_left', 'in_right', 'in_berry', 'in_dew'], actions: bothTurns,
-    hawks: [owl('mist', [3.6, 6.5], [4.5, -2.8], 12, 3, 1.35)],
-    hintSolution: circuit([walk, wait, right, straightR]),
-    speedSolution: circuit([
-      walk, wait, ...remember, forget,
-      right, wire('memory', 'out_turnR'), straightR, wire('in_left', 'out_turnR', -1),
-      left, straightL,
-    ], memory),
-    par: { maxBlocks: 0, maxTicks: 16 }, maxTicks: 50,
-  },
-  {
-    // Mastery #4 + Grand Finale: Efficiency (1 set/reset memory neuron, 27t) vs Speed (2 neurons + thr=2 shortcut, 19t)
     id: 'ch1_home', title: 'Home at Last', scenery: 'twilight',
-    briefing: 'Ruby’s family nest glows just ahead. Climb the crown rim, or cut straight through to the nest.',
-    hint: 'Use a berry-and-dew memory loop to steer the three forks.',
+    briefing: 'Ruby’s family nest glows just ahead. Remember the berry, clear it at the dew, and freeze for the owl.',
+    hint: 'Combine your memory loop, dew reset and an owl brake on Walk.',
     rows: [
-      '...####b#d#',
-      '....d.#.#.#',
-      '##ba#...@.#',
-      '.a..#...###',
-      '.^.........',
+      '..#.....',
+      '>a#.....',
+      '..b...##',
+      '..#....#',
+      '.#a#d###',
+      '.......#',
+      '.......@',
     ],
-    sensors: ['in_ahead', 'in_shadow', 'in_left', 'in_right', 'in_berry', 'in_dew'], actions: bothTurns,
-    hawks: [owl('crown', [3.1, 6.2], [3.7, -2.2], 10, 9, 1.35)],
+    sensors: ['in_ahead', 'in_shadow', 'in_right', 'in_berry', 'in_dew'], actions: bothTurns,
+    hawks: [owl('crown', [5.0, 8.2], [5.4, -2.2], 12, 6, 1.25)],
     hintSolution: circuit([walk, wait, ...remember, forget, ...steer], memory),
-    speedSolution: circuit([
-      walk, wait, ...remember, forget, ...steer,
-      wire('in_right', 'both'), wire('memory', 'both'), wire('in_left', 'both', -1),
-      wire('both', 'out_turnR', 2),
-    ], memory, neuron('both', 2, 454, 103)),
-    par: { maxBlocks: 1, maxTicks: 19 }, maxTicks: 54,
+    par: { maxBlocks: 1, maxTicks: 16 },
   },
 ];
 

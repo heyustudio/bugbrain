@@ -56,10 +56,21 @@ describe('Every directed exit of the canopy', () => {
   });
 
   it('a positive hawk wire still moves Ruby and the hawk catches her', () => {
-    const level = CHAPTER_1_LEVELS[2];
+    const level = CHAPTER_1_LEVELS[4];
     const wrong = starterBrain(level);
     wrong.wires.push(wire('in_shadow', 'out_walk', 1));
     expect(runCanopySimulation(level, wrong).finalWorld.failReason).toBe('hawk');
+  });
+
+  it('gives Walk priority over Turn so Ruby walks off corners without extra brakes', () => {
+    const corner = CHAPTER_1_LEVELS[1];
+    const { history, finalWorld } = runCanopySimulation(corner, corner.hintSolution);
+    expect(finalWorld.status).toBe('won');
+    // At the corner after turning south, both Ahead (Walk) and Right (TurnR) are active; Walk wins.
+    const postTurn = history.find(w => w.ladybug.gx === 3 && w.ladybug.gy === 1)!;
+    expect(postTurn.ladybug.action).toBe('walk');
+    expect(postTurn.trace?.outputs.walk).toBe(1);
+    expect(postTurn.trace?.outputs.turnR).toBe(1);
   });
 
   it('each stride and pivot has one planted tripod without sliding', () => {
