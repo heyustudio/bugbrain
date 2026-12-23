@@ -10,7 +10,7 @@ function caption(hint: Hint) {
   switch (hint.action) {
     case 'join': return hint.tip;
     case 'adjust':
-      return <>Tap, then slide to <Sparks value={hint.value} signed={hint.signed} slots={!hint.signed}/></>;
+      return <>Tap, then {hint.signed ? 'pick' : 'slide to'} <Sparks value={hint.value} signed={hint.signed} slots={!hint.signed}/></>;
     case 'remove': return hint.part.kind === 'node' ? 'Remove this spare neuron.' : 'Remove this wire.';
     case 'add': return 'Tap + to add a neuron.';
     case 'run': return 'Ready to play!';

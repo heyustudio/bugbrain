@@ -9,7 +9,7 @@ import { frameTerrain } from '../projection';
 import { surfaceGeometry } from '../surface';
 import { swoopPose } from '../swoop';
 
-it.each([8, 9, 10, 17, 19, 20])('animates one dive for each stretch of shadow on level %i', index => {
+it.each([3, 5, 10, 17, 19, 20])('animates one dive for each stretch of shadow on level %i', index => {
   const level = CHAPTER_1_LEVELS[index - 1];
   for (const brain of [level.hintSolution, ...(level.speedSolution ? [level.speedSolution] : [])]) {
     const route = playback(level, brain);
@@ -33,9 +33,9 @@ it.each([8, 9, 10, 17, 19, 20])('animates one dive for each stretch of shadow on
 });
 
 it('keeps Ruby on the bark until the talons reach her, even on a +2 wire', () => {
-  const level = CHAPTER_1_LEVELS[7];
+  const level = CHAPTER_1_LEVELS[2];
   const brain = starterBrain(level);
-  brain.wires.push(wire('in_ahead', 'out_walk'), wire('in_shadow', 'out_walk', 2));
+  brain.wires.push(wire('in_shadow', 'out_walk', 2));
   const route = playback(level, brain);
   const caught = route.at(-1)!;
   const at = (t: number) => swoopPose(caught, route, t, level.hawks, .5)!;
@@ -46,7 +46,7 @@ it('keeps Ruby on the bark until the talons reach her, even on a +2 wire', () =>
 });
 
 it('cues the first sliver of shadow on the wood once per pass, including after reset', () => {
-  const level = CHAPTER_1_LEVELS[7];
+  const level = CHAPTER_1_LEVELS[2];
   const terrain = compileTerrain(level);
   const patrol = level.hawks[0];
   const world = createInitialWorldState(level);
@@ -72,26 +72,55 @@ it('cues the first sliver of shadow on the wood once per pass, including after r
   expect(frame(contact + .001)).toBe(true);
 });
 
-it.each([8, 17, 19, 20])('flies fully out of view at full size in level %i', index => {
+it.each([3, 5, 10, 17, 19, 20])('flies fully out of view at full size in level %i', index => {
   const level = CHAPTER_1_LEVELS[index - 1];
   const terrain = compileTerrain(level);
-  const patrol = level.hawks[0];
   const world = createInitialWorldState(level);
-  const group = new Group();
-  const draw = owl(group, patrol, new Vector3(), surfaceGeometry(terrain).overlaps);
-  const bird = group.children[0];
-  for (const [width, height] of [[390, 420], [1366, 520]]) {
-    const view = frameTerrain(terrain, width, height);
-    let clock = patrol.periodTicks - patrol.phaseOffset;
-    while (getHawkPosition(patrol, clock).visible) {
-      const tick = Math.floor(clock) + 1;
-      draw({ ...world, tick }, clock - tick + 1, undefined, view);
-      expect(bird.visible).toBe(true);
-      expect(bird.scale.toArray()).toEqual([1, 1, 1]);
-      clock += .05;
+  for (const patrol of level.hawks) {
+    const group = new Group();
+    const draw = owl(group, patrol, new Vector3(), surfaceGeometry(terrain).overlaps);
+    const bird = group.children[0];
+    for (const [width, height] of [[390, 420], [1366, 520]]) {
+      const view = frameTerrain(terrain, width, height);
+      let clock = patrol.periodTicks - patrol.phaseOffset;
+      while (getHawkPosition(patrol, clock).visible) {
+        const tick = Math.floor(clock) + 1;
+        draw({ ...world, tick }, clock - tick + 1, undefined, view);
+        expect(bird.visible).toBe(true);
+        expect(bird.scale.toArray()).toEqual([1, 1, 1]);
+        clock += .05;
+      }
+      const bounds = new Box3().setFromObject(bird, true);
+      bounds.applyMatrix4(view.camera.matrixWorldInverse).applyMatrix4(view.camera.projectionMatrix);
+      expect(bounds.min.y).toBeGreaterThan(1);
     }
-    const bounds = new Box3().setFromObject(bird, true);
-    bounds.applyMatrix4(view.camera.matrixWorldInverse).applyMatrix4(view.camera.projectionMatrix);
-    expect(bounds.min.y).toBeGreaterThan(1);
+  }
+});
+
+it.each([3, 5, 10, 17, 19, 20])('swoops smoothly from cruising altitude without jarring off-screen plunges on level %i', index => {
+  const level = CHAPTER_1_LEVELS[index - 1];
+  const terrain = compileTerrain(level);
+  const view = frameTerrain(terrain, 800, 480);
+  const overlaps = surfaceGeometry(terrain).overlaps;
+  for (const brain of [level.hintSolution, ...(level.speedSolution ? [level.speedSolution] : [])]) {
+    const route = playback(level, brain);
+    const draws = level.hawks.map(patrol => {
+      const group = new Group();
+      const fn = owl(group, patrol, new Vector3(), overlaps);
+      return { patrol, fn, bird: group.children[0] };
+    });
+    for (const world of route) {
+      if (!world.ladybug.tucked) continue;
+      const samples = [0, .54, .99].map(t => {
+        const pose = swoopPose(world, route, t, level.hawks, view.elevation)!;
+        const active = draws.find(d => d.patrol === pose.patrol)!;
+        active.fn(world, t, pose, view);
+        const p = active.bird.position;
+        return view.project({ gx: p.x, gy: p.z }, p.y).y;
+      });
+      expect(samples[0]).toBeGreaterThan(0);
+      expect(Math.abs(samples[1] - samples[0])).toBeLessThan(120);
+      expect(Math.abs(samples[1] - samples[2])).toBeLessThan(120);
+    }
   }
 });

@@ -107,8 +107,8 @@ export function owl(parent: Object3D, patrol: HawkPatrol, shadow: Vector3,
     // The patrol loops only after the entire wingspan clears the camera.
     // Project the flight path so the same arc works on tall and wide screens.
     const above = (view.project(pos).y / view.unit + 1.8) / Math.cos(view.elevation);
-    const climb = smooth((pos.progress - .4) / .56);
-    const flight = lerp(1.48, above, 1 - smooth(pos.progress / .22) + climb);
+    const climb = smooth((pos.progress - .75) / .23);
+    const flight = lerp(1.48, above, 1 - smooth(pos.progress / .2) + climb);
     const target = world.ladybug;
     const height = caught ? 1 + lift : 1.1;
     root.position.set(lerp(pos.gx, target.gx - .2 * Math.cos(facing), strike),
