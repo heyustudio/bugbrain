@@ -32,7 +32,7 @@ export interface BrainNode {
   label?: string;
   shortLabel?: string;
   icon?: string;
-  /** Stepped threshold for neuron nodes (1..4, default 2) */
+  /** Stepped threshold for neuron nodes (1..4, default 1) */
   threshold?: number;
   /** Constant value for bias nodes (-2, -1, 1, 2; default 1) */
   biasValue?: number;

@@ -3,12 +3,13 @@ import { assetUrl } from '../assets';
 import { BrainGraph } from '../engine/types';
 import { CanopyLevelSpec } from '../game/types';
 import { CHAPTER_STARS, LevelRecord, result, stars } from '../game/progress';
-import { Icon, Round, Stars, StarTally } from './Controls';
+import { Icon, Round, StarMedals, StarTally } from './Controls';
 import { Dialog } from './Dialog';
 import { Lessons, Sound } from './Menu';
 
 interface PauseProps {
   level: CanopyLevelSpec;
+  best?: LevelRecord;
   onResume: () => void;
   onMap: () => void;
   onRestart: () => void;
@@ -17,24 +18,27 @@ interface PauseProps {
   muted: boolean;
 }
 
-export function Pause({ level, onResume, onMap, onRestart, onSkip, onSound, muted }: PauseProps) {
+export function Pause({ level, best, onResume, onMap, onRestart, onSkip, onSound, muted }: PauseProps) {
   const [help, setHelp] = useState(false);
   if (help) return <Lessons onClose={() => setHelp(false)}/>;
   return (
     <Dialog title={level.title} onClose={onResume} className="pause">
       <p>{level.briefing}</p>
-      <div className="goals">
-        <span title="Blocks for a star"><Icon name="neuron"/>{level.par.maxBlocks} {level.par.maxBlocks === 1 ? 'block' : 'blocks'}</span>
-        <span title="Moves for a star"><Icon name="clock"/>{level.par.maxTicks} moves</span>
-      </div>
+      <StarMedals
+        solved={!!best?.solved}
+        blocksEarned={!!best?.parBlocksEarned}
+        ticksEarned={!!best?.parTicksEarned}
+        blocks={best?.solved ? best.bestBlocks : undefined}
+        ticks={best?.solved ? best.bestTicks : undefined}
+      />
       <div className="actions">
         <Round icon="levels" label="Levels" onClick={onMap}/>
         <Round icon="play" label="Resume" tone="green" className="large" onClick={onResume}/>
         <Sound muted={muted} onSound={onSound}/>
       </div>
       <div className="pause-footer">
-        <button className="text-action" onClick={onRestart}><Icon name="restart"/> Restore puzzle</button>
-        {onSkip && <button className="text-action" onClick={onSkip}><Icon name="skip"/> Skip level</button>}
+        <button className="text-action" onClick={onRestart}><Icon name="restart"/> Restore</button>
+        {onSkip && <button className="text-action" onClick={onSkip}><Icon name="skip"/> Skip</button>}
         <button className="text-action" onClick={() => setHelp(true)}><Icon name="help"/> How to play</button>
       </div>
     </Dialog>
@@ -55,29 +59,23 @@ interface VictoryProps {
 
 export function Victory({ level, ticks, brain, onReplay, onMap, onNext, best, total, gained }: VictoryProps) {
   const earned = result(level, brain, ticks);
-  const count = stars(earned);
-  const { maxBlocks, maxTicks } = level.par;
-  const blockGoal = maxBlocks === 1 ? '1 block' : maxBlocks + ' blocks';
-  const personalBest = stars(best);
-  const improved = gained > 0 && personalBest > gained;
+  const combined = result(level, brain, ticks, best);
+  const count = stars(combined);
+  const improved = gained > 0 && count > gained;
   const title = gained > 0 && total === CHAPTER_STARS ? 'All stars collected!'
-    : improved ? 'New best!' : count === 3 ? 'Perfect!' : 'Well done!';
+    : count === 3 ? 'Perfect!' : improved ? 'New star!' : 'Well done!';
   return (
     <Dialog title={title} onClose={onReplay} className="victory">
       <img className="winner" alt="" src={assetUrl('assets/forest/cheer.webp')}/>
       <StarTally total={total}/>
-      <Stars count={improved ? personalBest : count}/>
       <p>Level {level.index} · {level.title}</p>
-      <div className="goals">
-        <span className={earned.parBlocksEarned ? 'met' : ''}>
-          <Icon name="neuron"/>{earned.bestBlocks === 0 ? 'No blocks' : earned.bestBlocks === 1 ? '1 block' : earned.bestBlocks + ' blocks'}
-        </span>
-        <span className={earned.parTicksEarned ? 'met' : ''}>
-          <Icon name="clock"/>{ticks} moves
-        </span>
-      </div>
-      {personalBest > count ? <small>{improved ? 'All three stars across your runs!' : `Best so far · ${personalBest} stars`}</small>
-        : personalBest < 3 && <small>Try {best?.parBlocksEarned ? maxTicks + ' moves' : blockGoal} for another star!</small>}
+      <StarMedals
+        solved
+        blocksEarned={combined.parBlocksEarned}
+        ticksEarned={combined.parTicksEarned}
+        blocks={combined.parBlocksEarned ? combined.bestBlocks : earned.bestBlocks}
+        ticks={combined.parTicksEarned ? combined.bestTicks : ticks}
+      />
       <div className="actions">
         <Round icon="restart" label="Replay" onClick={onReplay}/>
         {onNext && <Round icon="levels" label="Levels" onClick={onMap}/>}

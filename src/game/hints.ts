@@ -1,6 +1,5 @@
 import { BrainGraph, BrainWire, PaletteBlockKind } from '../engine/types';
 import { Part, wire } from './circuits';
-import { LevelRecord, result, stars } from './progress';
 import { CanopyLevelSpec, CanopyWorldState } from './types';
 
 export type Hint =
@@ -16,16 +15,15 @@ function joinTip({ fromNode: from, toNode: to }: BrainWire, level: CanopyLevelSp
   if (from === to) return 'Loop back to remember.';
   if (to === 'memory') return from === 'in_dew' ? 'Clear the loop with a pink wire.' : 'Send a berry spark into memory.';
   if (from === 'memory') return to === 'out_turnL' ? 'Let the memory start a left turn.' : 'A memory stops the right turn.';
-  if (from === 'both') return to === 'out_turnL' ? 'Cancel both sparks at a twin fork.' : 'Turn right at a twin fork.';
-  if (to === 'both') return from === 'in_left' || from === 'in_right' ? 'Feed both sides into one neuron.' : level.hint;
+  if (from === 'both') return to === 'out_turnL' ? 'Turn left when both sparks meet.' : 'Stop the right turn when both sparks meet.';
+  if (to === 'both') return 'Feed both clues into one neuron.';
   if (to === 'out_walk') {
     if (from === 'in_shadow') return 'Stop walking in the shadow.';
     return level.tutorial === 'wire' ? level.hint : 'Walk when there’s a branch ahead.';
   }
   if (from === 'in_shadow') return 'Hold this turn in the shadow.';
   if (from === 'in_ahead') return 'Brake the turn on straight paths.';
-  if (from === 'in_right' && to === 'out_turnL') return 'At a lone right branch, turn left twice.';
-  if (from === 'in_right') return 'Turn when Ruby sees a right branch.';
+  if (from === 'in_right' && to === 'out_turnR') return 'Turn when Ruby sees a right branch.';
   if (from === 'in_left' && to === 'out_turnL') return 'Turn when Ruby sees a left branch.';
   return level.hint;
 }
@@ -52,13 +50,9 @@ function matchBlocks(template: BrainGraph, brain: BrainGraph) {
   return { aliases, spare: placed.find(node => !used.has(node.id)) };
 }
 
-export function nextHint(level: CanopyLevelSpec, brain: BrainGraph, finish?: CanopyWorldState, best?: LevelRecord): Hint {
-  // Celebrate any first win and every improvement. On a replay of the
-  // same two-star route, help the player find the missing star.
-  if (finish?.status === 'won') {
-    const earned = stars(best);
-    if (earned === 3 || stars(result(level, brain, finish.tick, best)) > earned) return { action: 'run' };
-  }
+export function nextHint(level: CanopyLevelSpec, brain: BrainGraph, finish?: CanopyWorldState): Hint {
+  // Hints only help clear the level; bonus Efficiency & Speed stars are for players to discover.
+  if (finish?.status === 'won') return { action: 'run' };
   const template = level.hintSolution;
   const { aliases, spare } = matchBlocks(template, brain);
   const missing = template.nodes.find(n => !n.fixed && !aliases.has(n.id));

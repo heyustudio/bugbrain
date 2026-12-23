@@ -45,8 +45,6 @@ export interface CanopyLevelSpec extends CanopyLayout {
   tutorial?: 'wire' | 'weight' | 'threshold' | 'loop';
   showWeightBadges?: boolean;
   allowSelfLoop?: boolean;
-  /** Practice putting brakes on the neuron before connecting it to an action. */
-  neuronBrakesOnly?: boolean;
   /** Abstraction chip unlocked upon first victory of this level */
   unlocksChip?: AbstractionChipKind;
 
@@ -73,6 +71,8 @@ export interface CanopyLevelSpec extends CanopyLayout {
   initialBrain: BrainGraph;
   starter?: BrainGraph;
   hintSolution: BrainGraph;
+  /** Alternate fast solution on Mastery levels where Efficiency and Speed stars are mutually exclusive */
+  speedSolution?: BrainGraph;
 }
 
 export type SimStatus = 'ready' | 'running' | 'won' | 'failed';

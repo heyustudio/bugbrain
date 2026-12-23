@@ -49,7 +49,10 @@ describe('Climbing Home saves', () => {
       const campaign = loadCampaign();
       expect(campaign.unlockedIndex).toBe(level.index);
       if (level.nest) expect(skipLevel(campaign, level)).toBeUndefined();
-      saveChanges(clearLevel(campaign, level, level.hintSolution, level.par.maxTicks));
+      saveChanges(clearLevel(campaign, level, level.hintSolution, level.par.maxTicks + (level.speedSolution ? 10 : 0)));
+      if (level.speedSolution) {
+        saveChanges(clearLevel(loadCampaign(), level, level.speedSolution, level.par.maxTicks));
+      }
     }
     expect(totalStars(loadCampaign().progress)).toBe(60);
     expect(loadCampaign()).toMatchObject({ unlockedIndex: 20, reunionSeen: false });

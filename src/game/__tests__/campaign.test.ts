@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { boardLayout, nearest, settleBlock } from '../../components/boardLayout';
+import { boardLayout, nearest, nearestInput, settleBlock } from '../../components/boardLayout';
 import { BrainGraph, cloneBrain } from '../../engine/types';
-import { addBlock, discard, restoreBrain, sameBrain, settings, starterBrain, tune, wire } from '../circuits';
+import { addBlock, discard, restoreBrain, rewireInputPort, sameBrain, settings, starterBrain, tune, wire } from '../circuits';
 import { nextHint } from '../hints';
 import { CHAPTER_1_LEVELS } from '../levels';
-import { LevelRecord, result, stars, totalStars } from '../progress';
+import { result, stars, totalStars } from '../progress';
 import { playback, runCanopySimulation } from '../simulator';
 import { CanopyLevelSpec } from '../types';
 
-function followHints(level: CanopyLevelSpec, start: BrainGraph, best?: LevelRecord) {
+function followHints(level: CanopyLevelSpec, start: BrainGraph) {
   let brain = start;
   for (let i = 0; i < 32; i++) {
-    const hint = nextHint(level, brain, runCanopySimulation(level, brain).finalWorld, best);
+    const hint = nextHint(level, brain, runCanopySimulation(level, brain).finalWorld);
     switch (hint.action) {
       case 'run': return brain;
       case 'add': brain = addBlock(brain, hint.tool, level.hintSolution); break;
@@ -41,7 +41,7 @@ function followHints(level: CanopyLevelSpec, start: BrainGraph, best?: LevelReco
 }
 
 describe('Climbing Home campaign', () => {
-  it.each(CHAPTER_1_LEVELS)('$title starts as a puzzle and can earn three stars by gesture', level => {
+  it.each(CHAPTER_1_LEVELS)('$title starts as a puzzle and can be solved by gesture', level => {
     const initial = starterBrain(level);
     const untouched = cloneBrain(initial);
     expect(sameBrain(initial, untouched)).toBe(true);
@@ -50,7 +50,7 @@ describe('Climbing Home campaign', () => {
     expect(sameBrain(brain, initial)).toBe(false);
     const { finalWorld } = runCanopySimulation(level, brain);
     expect(finalWorld.status).toBe('won');
-    expect(stars(result(level, brain, finalWorld.tick))).toBe(3);
+    expect(stars(result(level, brain, finalWorld.tick))).toBe(level.speedSolution ? 2 : 3);
     expect(initial).toEqual(untouched);
     expect(level.initialBrain.wires).toHaveLength(0);
   });
@@ -121,6 +121,41 @@ describe('Climbing Home campaign', () => {
     expect(power.y).toBeGreaterThan(ahead.y);
   });
 
+  it('supports bundle-dragging wires from connected input ports while preserving weights and rules', () => {
+    const level = CHAPTER_1_LEVELS[12];
+    const base = addBlock(level.initialBrain, 'neuron');
+    const n = base.nodes.at(-1)!;
+    const bundle = [wire('in_right', 'out_turnR', 1), wire('in_ahead', 'out_turnR', -1)];
+    const start: BrainGraph = { ...base, wires: [wire('in_ahead', 'out_walk'), ...bundle] };
+
+    // Moving the whole bundle from out_turnR onto the neuron preserves both weights.
+    const moved = rewireInputPort(start, bundle, { nodeId: n.id, portName: 'in' }, false);
+    expect(moved.moved).toBe(2);
+    expect(moved.rejected).toBe(false);
+    expect(moved.next.wires).toEqual([
+      wire('in_ahead', 'out_walk'),
+      wire('in_right', n.id, 1),
+      wire('in_ahead', n.id, -1),
+    ]);
+
+    // Deduplicates when destination already receives a wire from the same source.
+    const withDup: BrainGraph = { ...moved.next, wires: [...moved.next.wires, wire('in_right', 'out_turnL', 1)] };
+    const merged = rewireInputPort(withDup, [wire('in_right', n.id, 1), wire('in_ahead', n.id, -1)], { nodeId: 'out_turnL', portName: 'in' }, false);
+    expect(merged.next.wires.filter(w => w.fromNode === 'in_right' && w.toNode === 'out_turnL')).toHaveLength(1);
+
+    // Rejects illegal self-loop when allowSelfLoop is false, allows it when true.
+    const selfSource: BrainGraph = { ...base, wires: [wire(n.id, 'out_turnR')] };
+    expect(rewireInputPort(selfSource, selfSource.wires, { nodeId: n.id, portName: 'in' }, false).rejected).toBe(true);
+    expect(rewireInputPort(selfSource, selfSource.wires, { nodeId: n.id, portName: 'in' }, true).moved).toBe(1);
+
+    // nearestInput snaps only to input sockets.
+    const { pieces, sockets } = boardLayout(start, { width: 632, height: 364 });
+    const inPort = sockets.get(`${n.id}:in`)!;
+    const outPort = sockets.get('in_ahead:out')!;
+    expect(nearestInput(pieces, inPort)).toBe(inPort);
+    expect(nearestInput(pieces, outPort)).toBeUndefined();
+  });
+
   it.each([{ width: 274, height: 180 }, { width: 345, height: 311 }, { width: 620, height: 630 }])(
     'keeps wire targets clear of sockets and blocks at $width px', size => {
       for (const level of CHAPTER_1_LEVELS) {
@@ -139,7 +174,7 @@ describe('Climbing Home campaign', () => {
 
   it.each([{ width: 290, height: 205 }, { width: 632, height: 364 }])(
     'can move a block onto the busy finale without hiding existing sockets at $width px', size => {
-      const initial = cloneBrain(CHAPTER_1_LEVELS[19].hintSolution);
+      const initial = cloneBrain(CHAPTER_1_LEVELS[19].speedSolution!);
       const stack = addBlock(initial, 'neuron');
       const added = stack.nodes.at(-1)!;
       const memory = stack.nodes.find(n => n.id === 'memory')!;
@@ -157,42 +192,25 @@ describe('Climbing Home campaign', () => {
     });
 
   it('keeps the best move and block stars independently across replays', () => {
-    const level = CHAPTER_1_LEVELS[11];
-    const lowBlocks = starterBrain(level);
-    const fast = addBlock(lowBlocks, 'neuron');
-    const first = result(level, lowBlocks, level.par.maxTicks + 1);
-    const second = result(level, fast, level.par.maxTicks, first);
+    const level = CHAPTER_1_LEVELS[13];
+    const effRun = runCanopySimulation(level, level.hintSolution).finalWorld;
+    const spdRun = runCanopySimulation(level, level.speedSolution!).finalWorld;
+    const first = result(level, level.hintSolution, effRun.tick);
+    const second = result(level, level.speedSolution!, spdRun.tick, first);
     expect(stars(first)).toBe(2);
-    expect(second.bestBlocks).toBe(1);
+    expect(second.bestBlocks).toBe(0);
     expect(second.bestTicks).toBe(level.par.maxTicks);
     expect(totalStars({ [level.id]: second })).toBe(3);
   });
 
-  it('accepts a first two-star win and guides the replay to the missing star', () => {
+  it('does not spoil bonus stars once a winning circuit is already built', () => {
     const ring = CHAPTER_1_LEVELS[4];
     const reverse = cloneBrain(ring.hintSolution);
     reverse.wires = reverse.wires.map(w => w.toNode === 'out_turnR' ? wire(w.fromNode, 'out_turnL', w.weight) : w);
-    const twins = CHAPTER_1_LEVELS[11];
-    const extra = addBlock(twins.hintSolution, 'neuron');
-    for (const [level, brain] of [[ring, reverse], [twins, extra]] as const) {
-      const first = runCanopySimulation(level, brain).finalWorld;
-      expect(nextHint(level, brain, first)).toEqual({ action: 'run' });
-      const best = result(level, brain, first.tick);
-      expect(stars(best)).toBe(2);
-      const improved = followHints(level, brain, best);
-      const replay = runCanopySimulation(level, improved).finalWorld;
-      expect(replay.status).toBe('won');
-      expect(stars(result(level, improved, replay.tick, best))).toBe(3);
-    }
-  });
-
-  it('respects a memory built before the fork detector in the finale', () => {
-    const level = CHAPTER_1_LEVELS[19];
-    const draft = addBlock(addBlock(starterBrain(level), 'neuron'), 'neuron');
-    draft.wires = [wire('in_berry', 'neuron_1'), wire('neuron_1', 'neuron_1')];
-    const completed = followHints(level, draft);
-    expect(completed.wires).toEqual(expect.arrayContaining([...draft.wires, wire('in_left', 'neuron_2')]));
-    expect(runCanopySimulation(level, completed).finalWorld.status).toBe('won');
+    const first = runCanopySimulation(ring, reverse).finalWorld;
+    expect(first.status).toBe('won');
+    expect(stars(result(ring, reverse, first.tick))).toBe(2);
+    expect(nextHint(ring, reverse, first)).toEqual({ action: 'run' });
   });
 
   it('cuts idle and cycling failures short but plays every winning step, including owl pauses', () => {
@@ -208,6 +226,9 @@ describe('Climbing Home campaign', () => {
     expect(looping.filter(w => w.ladybug.action === 'turnR').length).toBeGreaterThanOrEqual(4);
     for (const level of CHAPTER_1_LEVELS) {
       expect(playback(level, level.hintSolution)).toEqual(runCanopySimulation(level, level.hintSolution).history);
+      if (level.speedSolution) {
+        expect(playback(level, level.speedSolution)).toEqual(runCanopySimulation(level, level.speedSolution).history);
+      }
     }
   });
 });

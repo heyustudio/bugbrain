@@ -10,7 +10,7 @@ import { animationDuration, biteTime, snapTime } from '../iso/motion';
 import { CanopyLevelSpec, CanopyWorldState } from '../game/types';
 import IsometricStage from './IsometricStage';
 import { CircuitBoard } from './CircuitBoard';
-import { Round } from './Controls';
+import { Icon, Round } from './Controls';
 import { Pause, Victory } from './Modals';
 import { Story } from './Story';
 import '../styles/game.css';
@@ -54,7 +54,7 @@ export function Puzzle({ level, saved, best, total, showReunion, onSkip, onEdit,
   // The simulator is deterministic. Playing, stepping and scrubbing all read
   // the same short run, including the history of feedback loops and hawks.
   const route = useMemo(() => playback(level, brain), [level, brain]);
-  const cue = useMemo(() => nextHint(level, brain, route.at(-1), best), [level, brain, route, best]);
+  const cue = useMemo(() => nextHint(level, brain, route.at(-1)), [level, brain, route]);
   const [trial, setTrial] = useState<BrainGraph>();
   const trail = useMemo(() => trial && playback(level, trial), [level, trial]);
   const [run, setRun] = useState(() => ({ tick: 0, changedAt: performance.now(), soundAt: 0 }));
@@ -63,6 +63,8 @@ export function Puzzle({ level, saved, best, total, showReunion, onSkip, onEdit,
   const [expanded, setExpanded] = useState(false);
   const [panel, setPanel] = useState<'menu' | 'victory' | null>(null);
   const [gained, setGained] = useState(0);
+  const [fails, setFails] = useState(0);
+  const [dismissedLesson, setDismissedLesson] = useState(false);
   const [hint, setHint] = useState(false);
   const world = route[preview ?? run.tick];
   const scene = trail?.[0] ?? world;
@@ -114,7 +116,11 @@ export function Puzzle({ level, saved, best, total, showReunion, onSkip, onEdit,
     const duration = animationDuration(next, tickMs);
     setRun({ tick, changedAt: now - (scrubbed ? duration : 0),
       soundAt: tick > run.tick && next.status !== 'won' ? now + (scrubbed ? 0 : delay) : 0 });
+    if (next.status === 'failed' && !scrubbed && tick > run.tick) {
+      setFails(count => count + 1);
+    }
     if (next.status === 'won') {
+      setFails(0);
       const gain = stars(result(level, brain, next.tick, best)) - stars(best);
       setGained(gain);
       onWin(brain, next.tick);
@@ -188,6 +194,17 @@ export function Puzzle({ level, saved, best, total, showReunion, onSkip, onEdit,
     };
   });
 
+  const banner = failed && fails >= 3 && world.failReason ? (
+    <button className="outcome" onClick={showHint}>
+      {world.failReason === 'timeout' && world.tick < level.maxTicks ? 'Stuck!' : failure[world.failReason]}
+      <span>Hint?</span>
+    </button>
+  ) : level.lesson && !best?.solved && !dirty && !world.tick && !dismissedLesson ? (
+    <button className="outcome teaching" role="status" onClick={() => setDismissedLesson(true)}>
+      {level.lesson} <Icon name="close"/>
+    </button>
+  ) : undefined;
+
   return (
     <main className={`scene game ${expanded ? 'expanded' : ''}`} data-puzzle={level.index}>
       <IsometricStage world={scene} route={trail ?? route} trail={trail} level={level} tickMs={tickMs} changedAt={run.changedAt} paused={!!panel}
@@ -208,24 +225,18 @@ export function Puzzle({ level, saved, best, total, showReunion, onSkip, onEdit,
       </header>
 
       <section className="deck" aria-label="Ruby’s brain" inert={won}>
-        {level.lesson && !best?.solved && !dirty && !world.tick && !hint && !expanded &&
-          <p className="outcome teaching" role="status">{level.lesson}</p>}
-        {!hint && failed && world.failReason && <button className="outcome" onClick={showHint}>
-          {world.failReason === 'timeout' && world.tick < level.maxTicks ? 'Stuck!' : failure[world.failReason]}
-          <span>Hint?</span>
-        </button>}
         <CircuitBoard brain={brain} level={level} world={world}
           signals={trail?.[1] ?? world}
-          hint={hint} dismissHint={() => setHint(false)} cue={cue}
+          hint={hint} dismissHint={() => setHint(false)} cue={cue} banner={banner}
           onEdit={edit} onPreview={setTrial} onPause={() => setPlaying(false)}
           playing={playing} onToggle={toggle} onReset={reset}
           expanded={expanded} onExpand={() => { sfx.click(); setExpanded(e => !e); }}
           undo={history.length ? undo : undefined} resetBoard={dirty ? resetBoard : undefined}/>
       </section>
-      {panel === 'menu' && <Pause level={level} onResume={() => setPanel(null)} onMap={onMap}
+      {panel === 'menu' && <Pause level={level} best={best} onResume={() => setPanel(null)} onMap={onMap}
         onSkip={onSkip} onRestart={() => dirty ? resetBoard() : reset()} onSound={onSound} muted={muted}/>}
       {panel === 'victory' && (showReunion
-        ? <Story chapter="reunion" total={total} earned={stars(result(level, brain, world.tick))} onClose={onMap}/>
+        ? <Story chapter="reunion" total={total} earned={stars(result(level, brain, world.tick, best))} onClose={onMap}/>
         : <Victory level={level} ticks={world.tick} brain={brain} best={best} total={total} gained={gained}
           onReplay={reset} onMap={onMap} onNext={onNext}/>)}
     </main>

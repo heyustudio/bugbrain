@@ -36,7 +36,7 @@ export function boardLayout({ nodes, wires }: BrainGraph, { width, height }: Siz
   const pieces = nodes.map((node): Piece => {
     const sensor = isLeftInput(node);
     const group = sensor ? inputs : outputs;
-    const growth = node.kind === 'neuron' ? .82 + (node.threshold ?? 2) * .09 : 1;
+    const growth = node.kind === 'neuron' ? .82 + (node.threshold ?? 1) * .09 : 1;
     const w = node.fixed ? span : diameter * growth;
     const h = node.fixed ? Math.min(w * .65, height / group.length * .78) : w;
     const margin = span + w / 2 + stud * 1.52;
@@ -110,6 +110,26 @@ export function nearest(pieces: Piece[], source: Socket, point: Point) {
       const inside = dx <= piece.width / 2 && dy <= piece.height / 2 && p.node !== source.node;
       const d = inside ? Math.abs(point.y - p.y) / piece.height : Math.hypot(point.x - p.x, point.y - p.y);
       if (d < distance && (p.node !== source.node || d < piece.width * .48)) {
+        best = p;
+        distance = d;
+      }
+    }
+  }
+  return best;
+}
+
+// Rewiring a connected input port snaps to any input port (including the whole piece).
+export function nearestInput(pieces: Piece[], point: Point) {
+  let best: Socket | undefined;
+  let distance = 28;
+  for (const piece of pieces) {
+    const dx = Math.abs(point.x - piece.x);
+    const dy = Math.abs(point.y - piece.y);
+    for (const p of piece.sockets) {
+      if (p.direction !== 'in') continue;
+      const inside = dx <= piece.width / 2 && dy <= piece.height / 2;
+      const d = inside ? Math.abs(point.y - p.y) / piece.height : Math.hypot(point.x - p.x, point.y - p.y);
+      if (d < distance) {
         best = p;
         distance = d;
       }

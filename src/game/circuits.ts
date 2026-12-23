@@ -12,12 +12,6 @@ export function starterBrain(level: CanopyLevelSpec): BrainGraph {
   return cloneBrain(level.starter ?? level.initialBrain);
 }
 
-function weightChoices(level: CanopyLevelSpec, to: BrainNode) {
-  return level.neuronBrakesOnly && to.kind === 'output'
-    ? level.allowedWeights.filter(weight => weight > 0)
-    : level.allowedWeights;
-}
-
 export function sameBrain(a: BrainGraph, b: BrainGraph): boolean {
   if (a.nodes.length !== b.nodes.length || a.wires.length !== b.wires.length) return false;
   for (let i = 0; i < a.nodes.length; i++) {
@@ -75,7 +69,7 @@ export function restoreBrain(level: CanopyLevelSpec, saved?: BrainGraph) {
     const from = nodes.get(link.fromNode), to = nodes.get(link.toNode);
     if (!from || !to || seen.has(key) || !canConnectPorts(from, link.fromPort, to, link.toPort)) continue;
     if (from === to && !level.allowSelfLoop) continue;
-    const choices = weightChoices(level, to);
+    const choices = level.allowedWeights;
     const weight = choices.includes(link.weight) ? link.weight : link.weight < 0 ? -1 : 1;
     if (!choices.includes(weight)) continue;
     seen.add(key);
@@ -83,6 +77,49 @@ export function restoreBrain(level: CanopyLevelSpec, saved?: BrainGraph) {
   }
   graph.wires = wires;
   return graph;
+}
+
+export function rewireInputPort(
+  graph: BrainGraph,
+  bundle: BrainWire[],
+  dest: { nodeId: string; portName: string },
+  allowSelfLoop: boolean,
+): { next: BrainGraph; moved: number; rejected: boolean } {
+  const bundleIds = new Set(bundle.map(w => w.id));
+  const nodes = new Map(graph.nodes.map(n => [n.id, n]));
+  const to = nodes.get(dest.nodeId);
+  if (!to) return { next: graph, moved: 0, rejected: true };
+
+  const kept = graph.wires.filter(w => !bundleIds.has(w.id));
+  const added: BrainWire[] = [];
+  let rejected = false;
+
+  for (const w of bundle) {
+    const from = nodes.get(w.fromNode);
+    if (!from || !canConnectPorts(from, w.fromPort, to, dest.portName)) {
+      rejected = true;
+      continue;
+    }
+    if (from.id === to.id && !allowSelfLoop) {
+      rejected = true;
+      continue;
+    }
+    const existingIdx = kept.findIndex(
+      k => k.fromNode === w.fromNode && k.fromPort === w.fromPort && k.toNode === dest.nodeId && k.toPort === dest.portName,
+    );
+    if (existingIdx >= 0) kept.splice(existingIdx, 1);
+    const moved = wire(w.fromNode, dest.nodeId, w.weight, dest.portName);
+    moved.fromPort = w.fromPort;
+    if (!added.some(a => a.fromNode === moved.fromNode && a.fromPort === moved.fromPort)) {
+      added.push(moved);
+    }
+  }
+
+  return {
+    next: { ...graph, wires: [...kept, ...added] },
+    moved: added.length,
+    rejected: added.length === 0 && rejected,
+  };
 }
 
 export function addBlock(graph: BrainGraph, kind: PaletteBlockKind, layout?: BrainGraph): BrainGraph {
@@ -98,7 +135,7 @@ export function addBlock(graph: BrainGraph, kind: PaletteBlockKind, layout?: Bra
   let serial = 1;
   while (graph.nodes.some(n => n.id === `${kind}_${serial}`)) serial++;
   const node: BrainNode = { id: `${kind}_${serial}`, kind, x: spot?.x ?? x, y: spot?.y ?? y };
-  if (kind === 'neuron') node.threshold = 2;
+  if (kind === 'neuron') node.threshold = 1;
   return { ...graph, nodes: [...graph.nodes, node] };
 }
 
@@ -120,13 +157,12 @@ export interface Scale {
 export function settings(level: CanopyLevelSpec, graph: BrainGraph, part: Part): Scale | undefined {
   if (part.kind === 'wire') {
     const link = graph.wires.find(w => w.id === part.id);
-    const to = link && graph.nodes.find(n => n.id === link.toNode);
-    if (link && to) return { property: 'weight', value: link.weight, values: weightChoices(level, to) };
+    if (link) return { property: 'weight', value: link.weight, values: level.allowedWeights };
     return;
   }
   const node = graph.nodes.find(n => n.id === part.id);
   if (node?.kind === 'neuron') {
-    return { property: 'threshold', value: node.threshold ?? 2, values: [1, 2, 3, 4] };
+    return { property: 'threshold', value: node.threshold ?? 1, values: [1, 2, 3, 4] };
   }
 }
 
