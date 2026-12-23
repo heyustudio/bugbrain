@@ -152,6 +152,39 @@ function cubic(a: Point, c: Point, d: Point, b: Point) {
   };
 }
 
+// Uniform arc-length sampler along a parametric curve so guide animations move
+// at a steady visual speed and land on exact socket centers without CSS offset-path.
+export function arcSampler(point: (t: number) => Point, steps = 48): (u: number) => Point {
+  const pts: Point[] = [];
+  const dist: number[] = [0];
+  let total = 0;
+  for (let i = 0; i <= steps; i++) {
+    const p = point(i / steps);
+    if (i > 0) {
+      total += Math.hypot(p.x - pts[i - 1].x, p.y - pts[i - 1].y);
+      dist.push(total);
+    }
+    pts.push(p);
+  }
+  return (u: number): Point => {
+    if (u <= 0 || total === 0) return pts[0];
+    if (u >= 1) return pts[steps];
+    const target = u * total;
+    let lo = 0, hi = steps;
+    while (lo + 1 < hi) {
+      const mid = (lo + hi) >> 1;
+      if (dist[mid] <= target) lo = mid;
+      else hi = mid;
+    }
+    const span = dist[hi] - dist[lo];
+    const f = span > 0 ? (target - dist[lo]) / span : 0;
+    return {
+      x: pts[lo].x + (pts[hi].x - pts[lo].x) * f,
+      y: pts[lo].y + (pts[hi].y - pts[lo].y) * f,
+    };
+  };
+}
+
 export function wireCurve(a: Point, b: Point, loop = false, height?: number) {
   if (loop) {
     const r = (a.x - b.x) / 2;

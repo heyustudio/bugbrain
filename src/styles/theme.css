@@ -23,6 +23,8 @@
   --left: max(env(safe-area-inset-left), var(--pad));
   --right: max(env(safe-area-inset-right), var(--pad));
   -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
   -webkit-user-select: none;
   user-select: none;
   overscroll-behavior: none;
@@ -315,7 +317,7 @@ h2 {
 }
 .lesson { display: grid; gap: .72em; text-align: left; }
 .lesson div { display: flex; align-items: center; gap: .85em; }
-.lesson img, .lesson svg { flex: none; width: 1.65em; height: 1.65em; color: #ffce54; }
+.lesson img, .lesson svg { flex: none; width: 1.65em; height: 1.65em; color: #ffce54; object-fit: contain; }
 .lesson .sparks { background: #8035b1; border-radius: 50%; padding: .08em; }
 .lesson div:nth-child(4) .sparks { background: #b30d43; color: white; }
 @media (max-width: 475px) {
