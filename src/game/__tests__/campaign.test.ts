@@ -56,7 +56,7 @@ describe('Climbing Home campaign', () => {
   });
 
   it('keeps unfinished saves, drops wires to removed legacy sensors, updates labels and guides completion', () => {
-    const level = CHAPTER_1_LEVELS[5];
+    const level = CHAPTER_1_LEVELS[6];
     const saved = cloneBrain(level.initialBrain);
     saved.nodes[0].label = 'Branch Ahead';
     saved.nodes[0].icon = 'legacy';
@@ -101,7 +101,7 @@ describe('Climbing Home campaign', () => {
     expect(migrated.wires.find(w => w.fromNode === 'power')?.weight).toBe(1);
     expect(runCanopySimulation(ring, migrated).finalWorld.status).toBe('won');
 
-    const boughs = CHAPTER_1_LEVELS[5];
+    const boughs = CHAPTER_1_LEVELS[6];
     const saved5 = cloneBrain(starterBrain(boughs));
     saved5.nodes.push({ id: 'bias_1', kind: 'bias', biasValue: 1, x: 350, y: 258 });
     saved5.wires.push(wire('bias_1', 'out_turnR', 1));
@@ -122,7 +122,7 @@ describe('Climbing Home campaign', () => {
   });
 
   it('supports bundle-dragging wires from connected input ports while preserving weights and rules', () => {
-    const level = CHAPTER_1_LEVELS[7];
+    const level = CHAPTER_1_LEVELS[8];
     const base = addBlock(level.initialBrain, 'neuron');
     const n = base.nodes.at(-1)!;
     const bundle = [wire('in_right', 'out_turnR', 1), wire('in_ahead', 'out_turnR', -1)];
@@ -214,7 +214,7 @@ describe('Climbing Home campaign', () => {
   });
 
   it('cuts idle and cycling failures short but plays every winning step, including owl pauses', () => {
-    const turn = CHAPTER_1_LEVELS[5];
+    const turn = CHAPTER_1_LEVELS[6];
     const stuck = starterBrain(turn);
     const steps = playback(turn, stuck);
     expect(steps.at(-1)?.tick).toBeLessThan(turn.maxTicks);
