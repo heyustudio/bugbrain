@@ -138,5 +138,19 @@ export function surfaceGeometry(terrain: Terrain) {
     return mesh(positions, uvs, indices);
   }
 
-  return { top: sweep(shoulder, top, uv, faces, true), sides: sweep(underside, [], [], [], false) };
+  // Test a circle against the same rounded outline the shader paints on,
+  // including the inside edges of holes in the branch.
+  function overlaps(x: number, z: number, radius: number) {
+    const center = new Vector2(x, z);
+    const edge = new Vector2();
+    const offset = new Vector2();
+    return rings.some(ring => ring.some((a, i) => {
+      edge.subVectors(ring[(i + 1) % ring.length], a);
+      offset.subVectors(center, a);
+      const t = Math.max(0, Math.min(1, offset.dot(edge) / edge.lengthSq()));
+      return offset.addScaledVector(edge, -t).lengthSq() <= radius * radius;
+    })) || rings.filter(ring => contains(ring, center)).length % 2 === 1;
+  }
+
+  return { top: sweep(shoulder, top, uv, faces, true), sides: sweep(underside, [], [], [], false), overlaps };
 }

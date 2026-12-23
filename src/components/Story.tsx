@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { assetUrl } from '../assets';
 import { sfx } from '../audio/sfx';
-import { Pollen, Round, Stars, StarTally } from './Controls';
+import { Round, Stars } from './Controls';
 import { Dialog } from './Dialog';
 import '../styles/story.css';
 
@@ -9,33 +9,28 @@ const pages = [
   {
     title: 'The Crown Nest', art: 'crown-nest',
     alt: 'Ruby and her parents snuggle in a nest of oak leaves high above the forest.',
-    line: 'At the top of the Great Oak, Ruby always slept in the middle.',
   },
   {
     title: 'The Tumble', art: 'tumble',
     alt: 'A gust tips the leaf and Ruby tumbles past sunlit branches.',
-    line: 'Then one wild gust tipped their leaf. Down, down, down went Ruby!',
   },
   {
     title: 'The Forest Floor', art: 'roots',
-    alt: 'Ruby lands on moss between mushrooms and looks up at a trail of green aphids.',
-    line: 'Soft moss caught her. A trail of juicy aphids led all the way home.',
+    alt: 'Ruby lands on moss and looks up at one tiny green aphid climbing an oak root.',
   },
 ];
 const reunion = {
   title: 'Home at Last!', art: 'reunion',
   alt: 'Ruby hugs her family in the crown nest under the stars and fireflies.',
-  line: 'Between two warm hugs, Ruby found her spot in the middle.',
 };
 
 type Props = {
   chapter: 'opening' | 'reunion';
-  total: number;
   earned?: number;
   onClose: () => void;
 };
 
-export function Story({ chapter, total, earned, onClose }: Props) {
+export function Story({ chapter, earned, onClose }: Props) {
   const [page, setPage] = useState(0);
   const home = chapter === 'reunion';
   const panel = home ? reunion : pages[page];
@@ -57,27 +52,18 @@ export function Story({ chapter, total, earned, onClose }: Props) {
   });
 
   return (
-    <Dialog title={panel.title} className="storybook" onClose={onClose} closeLabel={home ? 'Close' : 'Skip story'}
-      cover={<div className="story-picture">
+    <Dialog title={panel.title} className="storybook" onClose={onClose} frameless>
+      <div className="story-picture" aria-live="polite">
         <img key={panel.art} src={assetUrl('assets/forest/' + panel.art + '.webp')} alt={panel.alt}/>
-        <Pollen/>
-      </div>}>
-      <p aria-live="polite">{panel.line}</p>
-      <div className="story-actions">
-        {home ? <>
-          {earned !== undefined && <Stars count={earned}/>}
-          <StarTally total={total}/>
-        </> : <>
-          {page > 0
-            ? <Round label="Previous page" icon="back" onClick={() => turn(page - 1)}/>
-            : <button className="text-action" onClick={onClose}>Skip</button>}
-          <div className="story-dots" aria-label={`Page ${page + 1} of ${pages.length}`}>
-            {pages.map((item, i) => <i key={item.art} className={i === page ? 'active' : ''}/>)}
-          </div>
-        </>}
-        <Round label={home ? 'Levels' : last ? 'Climb the oak' : 'Next page'} icon={home ? 'levels' : last ? 'play' : 'next'}
-          tone="green" onClick={() => turn(page + 1)}/>
       </div>
+      {!last && <Round className="story-skip" label="Skip story" icon="skip" onClick={() => turn(pages.length)}/>}
+      {page > 0 && <Round className="story-back" label="Previous page" icon="back" onClick={() => turn(page - 1)}/>}
+      {!home && <div className="story-dots" role="img" aria-label={`Page ${page + 1} of ${pages.length}`}>
+        {pages.map((item, i) => <i key={item.art} className={i === page ? 'active' : ''}/>)}
+      </div>}
+      {earned !== undefined && <Stars count={earned}/>}
+      <Round className="story-next" label={home ? 'Levels' : last ? 'Climb the oak' : 'Next page'}
+        icon={home ? 'levels' : last ? 'play' : 'next'} tone="green" onClick={() => turn(page + 1)}/>
     </Dialog>
   );
 }

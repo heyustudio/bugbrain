@@ -6,6 +6,7 @@ import { createInitialWorldState, getHawkPosition, playback } from '../../game/s
 import { compileTerrain } from '../../game/terrain';
 import { owl } from '../hawk';
 import { frameTerrain } from '../projection';
+import { surfaceGeometry } from '../surface';
 import { swoopPose } from '../swoop';
 
 it.each([8, 9, 10, 17, 19, 20])('animates one dive for each stretch of shadow on level %i', index => {
@@ -44,13 +45,40 @@ it('keeps Ruby on the bark until the talons reach her, even on a +2 wire', () =>
   expect(at(1.5).lift).toBe(at(1).lift);
 });
 
+it('cues the first sliver of shadow on the wood once per pass, including after reset', () => {
+  const level = CHAPTER_1_LEVELS[7];
+  const terrain = compileTerrain(level);
+  const patrol = level.hawks[0];
+  const world = createInitialWorldState(level);
+  const view = frameTerrain(terrain, 390, 420);
+  const draw = owl(new Group(), patrol, new Vector3(), surfaceGeometry(terrain).overlaps);
+  function frame(clock: number) {
+    const tick = Math.floor(clock) + 1;
+    return draw({ ...world, tick }, clock - tick + 1, undefined, view);
+  }
+  // The first branch runs along y=0. The soft shadow extends .08 past the
+  // detection radius and touches the near edge well before reaching Ruby.
+  const speed = getHawkPosition(patrol, 1).gy - patrol.from.gy;
+  const contact = (-.5 - patrol.shadowRadius - .08 - patrol.from.gy) / speed;
+  expect(frame(0)).toBe(false);
+  expect(frame(contact - .001)).toBe(false);
+  expect(frame(contact + .001)).toBe(true);
+  expect(frame(contact + .001)).toBe(false);
+  expect(frame(3)).toBe(false);
+  expect(frame(patrol.periodTicks + contact + .001)).toBe(true);
+  expect(frame(3)).toBe(false);
+  expect(frame(3.1)).toBe(false);
+  expect(frame(0)).toBe(false);
+  expect(frame(contact + .001)).toBe(true);
+});
+
 it.each([8, 17, 19, 20])('flies fully out of view at full size in level %i', index => {
   const level = CHAPTER_1_LEVELS[index - 1];
   const terrain = compileTerrain(level);
   const patrol = level.hawks[0];
   const world = createInitialWorldState(level);
   const group = new Group();
-  const draw = owl(group, patrol, new Vector3());
+  const draw = owl(group, patrol, new Vector3(), surfaceGeometry(terrain).overlaps);
   const bird = group.children[0];
   for (const [width, height] of [[390, 420], [1366, 520]]) {
     const view = frameTerrain(terrain, width, height);

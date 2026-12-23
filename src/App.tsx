@@ -70,7 +70,15 @@ export function App() {
     sfx.click();
   }
 
+  useEffect(() => sfx.listen(), []);
   useEffect(() => { sfx.muted = muted; }, [muted]);
+  useEffect(() => {
+    // Some puzzles already have a shadow on their very first frame.
+    if (boot === 'ready' && !muted) sfx.prepareOwl();
+  }, [boot, muted]);
+  useEffect(() => {
+    if (typeof page !== 'number' && boot !== 'loading') sfx.setBackground(story ?? 'menu');
+  }, [boot, page, story]);
 
   useEffect(() => {
     function goBack(e: KeyboardEvent) {
@@ -101,7 +109,7 @@ export function App() {
 
   if (page === 'map') return <>
     <LevelMap campaign={campaign} onHome={() => navigate('home')} onChoose={navigate} onStory={setStory}/>
-    {story && <Story chapter={story} total={tally} onClose={() => {
+    {story && <Story chapter={story} onClose={() => {
       update(story === 'opening' ? { storySeen: true } : { reunionSeen: true });
       setStory(undefined);
     }}/>}

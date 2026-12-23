@@ -6,11 +6,10 @@ type Props = {
   children: ReactNode;
   onClose: () => void;
   className?: string;
-  cover?: ReactNode;
-  closeLabel?: string;
+  frameless?: boolean;
 };
 
-export function Dialog({ title, children, onClose, className = '', cover, closeLabel = 'Close' }: Props) {
+export function Dialog({ title, children, onClose, className = '', frameless }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -24,12 +23,11 @@ export function Dialog({ title, children, onClose, className = '', cover, closeL
     <dialog ref={ref} aria-label={title} className={className}
       onCancel={e => { e.preventDefault(); onClose(); }}
       onClick={e => { if (e.target === ref.current) onClose(); }}>
-      <div className="dialog-content">
-        <Round className="dismiss" icon="close" label={closeLabel} onClick={onClose}/>
-        {cover}
+      {frameless ? children : <div className="dialog-content">
+        <Round className="dismiss" icon="close" label="Close" onClick={onClose}/>
         <h2>{title}</h2>
         {children}
-      </div>
+      </div>}
     </dialog>
   );
 }

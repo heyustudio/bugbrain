@@ -6,6 +6,8 @@ import { lerp, smooth } from './motion';
 import type { View } from './projection';
 import type { SwoopPose } from './swoop';
 
+const shadowFeather = .08;
+
 // Project the patrol's actual detection radius onto the walking surface.
 // The shader shades the wood only, never empty space under the branch.
 export function shadowOnWood(material: MeshStandardMaterial, patrols: HawkPatrol[]) {
@@ -20,7 +22,7 @@ export function shadowOnWood(material: MeshStandardMaterial, patrols: HawkPatrol
         ` + shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
           for (int i = 0; i < ${shadows.length}; i++) {
             vec3 bird = patrols[i];
-            float lit = smoothstep(bird.z - .12, bird.z + .08, distance(ground, bird.xy));
+            float lit = smoothstep(bird.z - .12, bird.z + ${shadowFeather}, distance(ground, bird.xy));
             diffuseColor.rgb *= mix(vec3(.21, .29, .61), vec3(1.), lit);
           }`);
     };
@@ -28,7 +30,10 @@ export function shadowOnWood(material: MeshStandardMaterial, patrols: HawkPatrol
   return shadows;
 }
 
-export function owl(parent: Object3D, patrol: HawkPatrol, shadow: Vector3) {
+export function owl(parent: Object3D, patrol: HawkPatrol, shadow: Vector3,
+  overlaps: (x: number, z: number, radius: number) => boolean) {
+  let announcedPass: number | undefined;
+  let lastClock = 0;
   const root = group(parent);
   const facing = -Math.atan2(patrol.to.gy - patrol.from.gy, patrol.to.gx - patrol.from.gx);
   root.rotation.order = 'YXZ';
@@ -89,12 +94,15 @@ export function owl(parent: Object3D, patrol: HawkPatrol, shadow: Vector3) {
 
   return (world: CanopyWorldState, t: number, pose: SwoopPose, view: View) => {
     const clock = Math.max(0, world.tick - 1 + (world.ladybug.action === 'caught' ? 0 : t));
+    const rewinding = clock < lastClock;
+    if (rewinding) announcedPass = undefined;
+    lastClock = clock;
     const pos = getHawkPosition(patrol, clock);
     const active = pose?.patrol === patrol ? pose : undefined;
     const { strike = 0, warning = 0, lift = 0, miss = 0, caught = false } = active ?? {};
     root.visible = pos.visible || strike > 0;
     shadow.set(pos.gx, pos.gy, pos.visible ? patrol.shadowRadius : -1);
-    if (!root.visible) return;
+    if (!root.visible) return false;
 
     // The patrol loops only after the entire wingspan clears the camera.
     // Project the flight path so the same arc works on tall and wide screens.
@@ -121,5 +129,12 @@ export function owl(parent: Object3D, patrol: HawkPatrol, shadow: Vector3) {
       arm.rotation.x = -sign * (.14 + .43 * wingbeat * (1 - flare) + .61 * flare - .4 * miss);
       wrist.rotation.x = sign * (.24 + .32 * Math.cos(phase) + .14 * strike);
     }
+    // A sweep can cross several gaps. Hoot on its first patch of wood.
+    const pass = Math.floor((clock + patrol.phaseOffset) / patrol.periodTicks);
+    if (pass !== announcedPass && pos.visible && overlaps(pos.gx, pos.gy, patrol.shadowRadius + shadowFeather)) {
+      announcedPass = pass;
+      return !rewinding;
+    }
+    return false;
   };
 }
