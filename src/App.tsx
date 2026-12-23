@@ -28,7 +28,7 @@ export function App() {
   const [page, setPage] = useState<Page>('home');
   const [campaign, setCampaign] = useState(loadCampaign);
   const [story, setStory] = useState<'opening' | 'reunion'>();
-  const { progress, brains, muted, storySeen, reunionSeen } = campaign;
+  const { progress, brains, muted, routePreview, storySeen, reunionSeen } = campaign;
   const home = !!progress[CHAPTER_1_LEVELS.at(-1)!.id]?.solved;
   const tally = totalStars(progress);
 
@@ -120,6 +120,7 @@ export function App() {
   const next = CHAPTER_1_LEVELS[page];
   return (
     <Puzzle key={level.id} level={level} saved={brains[level.id]} muted={muted} onSound={toggleSound}
+      routePreview={routePreview} onRoutePreview={() => update({ routePreview: !routePreview })}
       total={tally} best={progress[level.id]} showReunion={!next && !reunionSeen}
       onEdit={brain => update({ brains: { ...brains, [level.id]: brain } })}
       onWin={(brain, ticks) => update(clearLevel(campaign, level, brain, ticks))}

@@ -21,6 +21,7 @@ type Props = {
   level: CanopyLevelSpec;
   saved?: BrainGraph;
   muted: boolean;
+  routePreview: boolean;
   best?: LevelRecord;
   total: number;
   showReunion: boolean;
@@ -28,6 +29,7 @@ type Props = {
   onEdit: (brain: BrainGraph) => void;
   onWin: (brain: BrainGraph, ticks: number) => void;
   onSound: () => void;
+  onRoutePreview: () => void;
   onMap: () => void;
   onNext?: () => void;
 };
@@ -46,7 +48,7 @@ function playSound(world: CanopyWorldState) {
 
 const failure = { fall: 'Over the edge!', hawk: 'Spotted!', timeout: 'Out of moves!' };
 
-export function Puzzle({ level, saved, best, total, showReunion, onSkip, onEdit, onWin, onMap, onNext, onSound, muted }: Props) {
+export function Puzzle({ level, saved, best, total, showReunion, onSkip, onEdit, onWin, onMap, onNext, onSound, onRoutePreview, muted, routePreview }: Props) {
   const starter = useMemo(() => starterBrain(level), [level]);
   const [brain, setBrain] = useState(() => restoreBrain(level, saved));
   const [history, setHistory] = useState<BrainGraph[]>([]);
@@ -67,7 +69,10 @@ export function Puzzle({ level, saved, best, total, showReunion, onSkip, onEdit,
   const [dismissedLesson, setDismissedLesson] = useState(false);
   const [hint, setHint] = useState(false);
   const world = route[preview ?? run.tick];
-  const scene = trail?.[0] ?? world;
+  const shownTrail = routePreview ? (trail ?? (brain.wires.length ? route : undefined)) : undefined;
+  const previewing = routePreview && !!trail;
+  const scene = (previewing ? trail[0] : undefined) ?? world;
+  const signals = (previewing ? trail[1] : undefined) ?? world;
   const won = preview === undefined && world.status === 'won';
   const failed = preview === undefined && world.status === 'failed';
   const tickMs = 480;
@@ -210,8 +215,8 @@ export function Puzzle({ level, saved, best, total, showReunion, onSkip, onEdit,
 
   return (
     <main className={`scene game ${expanded ? 'expanded' : ''}`} data-puzzle={level.index}>
-      <IsometricStage world={scene} route={trail ?? route} trail={trail} level={level} tickMs={tickMs} changedAt={run.changedAt} paused={!!panel}
-        limit={brain.wires.length && !won ? route.length - 1 : 0} scrubbing={preview !== undefined}
+      <IsometricStage world={scene} route={(previewing ? trail : undefined) ?? route} trail={shownTrail} level={level} tickMs={tickMs} changedAt={run.changedAt} paused={!!panel}
+        limit={brain.wires.length && !won ? route.length - 1 : 0} scrubbing={preview !== undefined} previewing={previewing}
         onScrub={tick => { setPlaying(false); setPreview(tick); }}
         onSeek={tick => seek(tick, true)} onStep={() => playing ? setPlaying(false) : step()}/>
       <header className="hud">
@@ -223,13 +228,20 @@ export function Puzzle({ level, saved, best, total, showReunion, onSkip, onEdit,
             {level.aphids.map((aphid, i) => <img key={aphid.id} src={assetUrl('assets/forest/aphid.webp')} alt=""
               className={i < scene.eatenAphidIds.length ? 'collected' : ''}/>)}
           </div>
+          <Round label={routePreview ? 'Hide route preview' : 'Show route preview'}
+            icon={routePreview ? 'route' : 'routeOff'}
+            tone={routePreview ? 'green' : 'wood'}
+            data-testid="route-preview-btn"
+            aria-pressed={routePreview}
+            onClick={() => { sfx.click(); onRoutePreview(); }}
+            disabled={won}/>
           <Round label="Hint" icon="bulb" tone="gold" data-testid="open-briefing-btn" onClick={showHint} aria-pressed={hint} disabled={won}/>
         </div>
       </header>
 
       <section className="deck" aria-label="Ruby’s brain" inert={won}>
         <CircuitBoard brain={brain} level={level} world={world}
-          signals={trail?.[1] ?? world}
+          signals={signals}
           hint={hint} dismissHint={() => setHint(false)} cue={cue} banner={banner}
           onEdit={edit} onPreview={setTrial} onPause={() => setPlaying(false)}
           playing={playing} onToggle={toggle} onReset={reset}

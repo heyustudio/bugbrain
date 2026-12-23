@@ -15,17 +15,18 @@ interface Props {
   paused: boolean;
   limit: number;
   scrubbing: boolean;
+  previewing?: boolean;
   onScrub: (tick?: number) => void;
   onSeek: (tick: number) => void;
   onStep: () => void;
 }
 
 export default function IsometricStage({ level, world, route, trail, tickMs, changedAt, paused, limit, scrubbing,
-  onScrub, onSeek, onStep }: Props) {
+  previewing = false, onScrub, onSeek, onStep }: Props) {
   const [unavailable, setUnavailable] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
-  const frame = useRef({ world, route, trail, tickMs, changedAt, paused, scrubbing });
-  useLayoutEffect(() => { frame.current = { world, route, trail, tickMs, changedAt, paused, scrubbing }; });
+  const frame = useRef({ world, route, trail, tickMs, changedAt, paused, scrubbing, previewing });
+  useLayoutEffect(() => { frame.current = { world, route, trail, tickMs, changedAt, paused, scrubbing, previewing }; });
   const drag = useRef<{ pointer: number; x: number; tick: number; destination?: number } | null>(null);
 
   function start(e: PointerEvent) {
@@ -62,19 +63,21 @@ export default function IsometricStage({ level, world, route, trail, tickMs, cha
     let raf = 0;
     let last = 0;
     let previous: CanopyWorldState | undefined;
+    let previousTrail: CanopyWorldState[] | undefined;
     const observer = new ResizeObserver(resize);
     function resize() {
       scene?.resize(stage.clientWidth, stage.clientHeight);
     }
     function draw(now: number) {
       if (!scene) return;
-      const { world, route, trail, tickMs, changedAt, paused, scrubbing } = frame.current;
+      const { world, route, trail, tickMs, changedAt, paused, scrubbing, previewing } = frame.current;
       const age = Math.max(0, now - changedAt);
       const still = reduced.matches || paused || scrubbing;
-      if (scene.needsRedraw() || previous !== world || (!still && (age < 950 || now - last >= 32))) {
+      if (scene.needsRedraw() || previous !== world || previousTrail !== trail || (!still && (age < 950 || now - last >= 32))) {
         const appeared = scene.draw(world, trail, still ? 1500 : age, tickMs, still ? 1 : now / 1000, still, route);
-        if (appeared && !paused && !scrubbing && !trail) sfx.hoot();
+        if (appeared && !paused && !scrubbing && !previewing) sfx.hoot();
         previous = world;
+        previousTrail = trail;
         last = now;
       }
       raf = requestAnimationFrame(draw);

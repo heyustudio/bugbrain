@@ -28,6 +28,13 @@ const glyphs = {
   neuron: <><circle cx="12" cy="12" r="7.5"/><path d="M1 12h3.5m15 0H23m-8.5-3.5q-4-2-6 2.5" strokeWidth="2"/></>,
   loop: <><path d="M16.5 16H19q3 0 3-3V7q0-3-3-3H5Q2 4 2 7v9h5m-3-3 3 3-3 3" strokeWidth="2.3"/>
     <circle cx="13" cy="16" r="3.6" fill="currentColor" strokeWidth="1.5"/></>,
+  route: <><circle cx="5.5" cy="18.5" r="2.3" fill="currentColor" strokeWidth="1.4"/>
+    <circle cx="10.2" cy="15.2" r="1.5" fill="currentColor" stroke="none"/>
+    <circle cx="14.2" cy="11.2" r="1.5" fill="currentColor" stroke="none"/>
+    <path d="M13 5h6v6M19 5l-2.5 2.5" strokeWidth="2.7"/></>,
+  routeOff: <><circle cx="5.5" cy="18.5" r="2.3" fill="currentColor" strokeWidth="1.4"/>
+    <circle cx="10.2" cy="15.2" r="1.5" fill="currentColor" stroke="none"/>
+    <path d="M13 5h6v6M4 4l16 16" strokeWidth="2.7"/></>,
   check: <path d="m4 12 5 5L20 6" strokeWidth="4"/>,
 };
 

@@ -17,6 +17,7 @@ export interface Campaign {
   brains: Record<string, BrainGraph>;
   chips: AbstractionChipKind[];
   muted: boolean;
+  routePreview: boolean;
   /** One-based, just like the numbers on the oak. */
   unlockedIndex: number;
   skipped: string[];
@@ -49,6 +50,7 @@ export function loadCampaign(): Campaign {
     brains: read('brains', {}),
     chips: read('chips', []),
     muted: read('muted', false),
+    routePreview: read('routePreview', true),
     storySeen: read('storySeen', false),
     reunionSeen: read('reunionSeen', false),
   };

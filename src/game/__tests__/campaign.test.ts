@@ -265,6 +265,29 @@ describe('Climbing Home campaign', () => {
       Math.abs(p1.y - p2.y) > (p1.height + p2.height) / 2).toBe(true);
   });
 
+  it('snaps dragged connections and wire bundles when released near the left or right screen edges', () => {
+    const level = CHAPTER_1_LEVELS[2]; // 3 inputs, 3 outputs
+    const size = { width: 390, height: 240 };
+    const { pieces, sockets } = boardLayout(starterBrain(level), size);
+    const inAhead = sockets.get('in_ahead:out')!;
+    const inRight = sockets.get('in_right:out')!;
+    const outWalk = sockets.get('out_walk:in')!;
+    const outTurnR = sockets.get('out_turnR:in')!;
+
+    // Overshooting past the right board edge still snaps cleanly to the matching output tile.
+    expect(nearest(pieces, inAhead, { x: size.width + 48, y: outWalk.y })).toBe(outWalk);
+    expect(nearest(pieces, inAhead, { x: size.width + 90, y: outTurnR.y })).toBe(outTurnR);
+    expect(nearestInput(pieces, { x: size.width + 64, y: outTurnR.y })).toBe(outTurnR);
+
+    // Overshooting past the left board edge when dragging right-to-left snaps to the matching input tile.
+    expect(nearest(pieces, outWalk, { x: -48, y: inAhead.y })).toBe(inAhead);
+    expect(nearest(pieces, outWalk, { x: -90, y: inRight.y })).toBe(inRight);
+
+    // Empty middle of the board still cancels cleanly without grabbing edge tiles.
+    expect(nearest(pieces, inAhead, { x: size.width / 2, y: size.height / 2 })).toBeUndefined();
+    expect(nearestInput(pieces, { x: size.width / 2, y: size.height / 2 })).toBeUndefined();
+  });
+
   it('cuts idle and cycling failures short but plays every winning step, including owl pauses', () => {
     const turn = CHAPTER_1_LEVELS[2];
     const stuck = starterBrain(turn);

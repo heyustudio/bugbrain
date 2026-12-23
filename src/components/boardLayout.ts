@@ -186,17 +186,40 @@ export function settleBlock(
   if (best) return { ...graph, nodes: graph.nodes.map(n => n.id === id ? { ...n, ...best } : n) };
 }
 
-// A dragged wire snaps to the whole receiving piece.
+// Expand fixed input/output hit zones outward toward the screen edges (and across
+// inter-tile gaps within their column) so releasing near the rim still connects.
+const EDGE_REACH = 140;
+const OUTER_Y_PAD = 28;
+
+function hitsPiece(pieces: Piece[], piece: Piece, port: Socket, point: Point): boolean {
+  if (!piece.node.fixed) {
+    return Math.abs(point.x - piece.x) <= piece.width / 2 && Math.abs(point.y - piece.y) <= piece.height / 2;
+  }
+  const leftSide = port.direction === 'out';
+  const minX = leftSide ? piece.x - piece.width / 2 - EDGE_REACH : piece.x - piece.width / 2;
+  const maxX = leftSide ? piece.x + piece.width / 2 : piece.x + piece.width / 2 + EDGE_REACH;
+  if (point.x < minX || point.x > maxX) return false;
+
+  const siblings = pieces
+    .filter(p => p.node.fixed && p.sockets[0]?.direction === port.direction)
+    .sort((a, b) => a.y - b.y);
+  const idx = siblings.indexOf(piece);
+  const prev = idx > 0 ? siblings[idx - 1] : undefined;
+  const next = idx >= 0 && idx < siblings.length - 1 ? siblings[idx + 1] : undefined;
+  const minY = prev ? (prev.y + piece.y) / 2 : piece.y - piece.height / 2 - OUTER_Y_PAD;
+  const maxY = next ? (piece.y + next.y) / 2 : piece.y + piece.height / 2 + OUTER_Y_PAD;
+  return point.y >= minY && point.y <= maxY;
+}
+
+// A dragged wire snaps to the whole receiving piece (and toward the screen edge for fixed tiles).
 export function nearest(pieces: Piece[], source: Socket, point: Point) {
   let best: Socket | undefined;
   let distance = 28;
   for (const piece of pieces) {
-    const dx = Math.abs(point.x - piece.x);
-    const dy = Math.abs(point.y - piece.y);
     for (const p of piece.sockets) {
       if (p.direction === source.direction) continue;
-      const inside = dx <= piece.width / 2 && dy <= piece.height / 2 && p.node !== source.node;
-      const d = inside ? Math.abs(point.y - p.y) / piece.height : Math.hypot(point.x - p.x, point.y - p.y);
+      const inside = p.node !== source.node && hitsPiece(pieces, piece, p, point);
+      const d = inside ? Math.abs(point.y - p.y) / Math.max(piece.height, 1) : Math.hypot(point.x - p.x, point.y - p.y);
       if (d < distance && (p.node !== source.node || d < piece.width * .48)) {
         best = p;
         distance = d;
@@ -206,17 +229,15 @@ export function nearest(pieces: Piece[], source: Socket, point: Point) {
   return best;
 }
 
-// Rewiring a connected input port snaps to any input port (including the whole piece).
+// Rewiring a connected input port snaps to any input port (including the whole piece and right screen edge).
 export function nearestInput(pieces: Piece[], point: Point) {
   let best: Socket | undefined;
   let distance = 28;
   for (const piece of pieces) {
-    const dx = Math.abs(point.x - piece.x);
-    const dy = Math.abs(point.y - piece.y);
     for (const p of piece.sockets) {
       if (p.direction !== 'in') continue;
-      const inside = dx <= piece.width / 2 && dy <= piece.height / 2;
-      const d = inside ? Math.abs(point.y - p.y) / piece.height : Math.hypot(point.x - p.x, point.y - p.y);
+      const inside = hitsPiece(pieces, piece, p, point);
+      const d = inside ? Math.abs(point.y - p.y) / Math.max(piece.height, 1) : Math.hypot(point.x - p.x, point.y - p.y);
       if (d < distance) {
         best = p;
         distance = d;

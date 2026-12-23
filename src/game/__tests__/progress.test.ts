@@ -21,7 +21,9 @@ describe('Climbing Home saves', () => {
     localStorage.setItem('bugbrain_v2_progress', JSON.stringify(progress));
     localStorage.setItem('bugbrain_v2_muted', 'true');
     const saved = loadCampaign();
-    expect(saved).toMatchObject({ progress, muted: true, unlockedIndex: 2, storySeen: false, reunionSeen: false });
+    expect(saved).toMatchObject({ progress, muted: true, routePreview: true, unlockedIndex: 2, storySeen: false, reunionSeen: false });
+    saveChanges({ routePreview: false });
+    expect(loadCampaign().routePreview).toBe(false);
     expect(totalStars(saved.progress)).toBe(15);
     saveChanges(skipLevel(saved, levels[1])!);
     expect(loadCampaign().unlockedIndex).toBe(6);
