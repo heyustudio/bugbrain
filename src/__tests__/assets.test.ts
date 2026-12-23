@@ -27,6 +27,7 @@ describe('assets & preloader', () => {
     expect(paths.has('assets/forest/grove-tall.webp')).toBe(true);
     expect(paths.has('assets/forest/heartwood.webp')).toBe(true);
     expect(paths.has('assets/forest/bark.webp')).toBe(true);
+    expect(paths.has('assets/forest/hand.webp')).toBe(true);
     expect(PRELOAD_MANIFEST.some(item => item.kind === 'scene')).toBe(true);
   });
 

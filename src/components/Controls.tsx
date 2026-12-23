@@ -29,7 +29,6 @@ const glyphs = {
   loop: <><path d="M16.5 16H19q3 0 3-3V7q0-3-3-3H5Q2 4 2 7v9h5m-3-3 3 3-3 3" strokeWidth="2.3"/>
     <circle cx="13" cy="16" r="3.6" fill="currentColor" strokeWidth="1.5"/></>,
   check: <path d="m4 12 5 5L20 6" strokeWidth="4"/>,
-  hand: <path d="M8 13V4a1.8 1.8 0 0 1 3.6 0v6c0-3 3.4-2.9 3.4 0v1c0-2.9 3.3-2.3 3.3.4v.7c.5-1.7 3-1.2 3 .8v2.2c0 4-2 7-7.4 7-3.5 0-4.5-1.1-6.3-3L3 14c-1.8-2.4.5-4.1 2.1-3Z" fill="#fff9dd" stroke="#573020" strokeWidth="1.6"/>,
 };
 
 export type Glyph = keyof typeof glyphs;

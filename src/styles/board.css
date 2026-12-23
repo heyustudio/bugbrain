@@ -199,7 +199,7 @@
 .link rect { fill: var(--edge); stroke: var(--wire); stroke-width: 2.8; }
 .wiring .draw { stroke: #fff5a0; filter: drop-shadow(0 0 5px #ffd900); }
 .demonstration { position: absolute; inset: 0; pointer-events: none; }
-.demonstration > svg { position: absolute; overflow: visible; }
+.demonstration > svg { position: absolute; inset: 0; overflow: visible; }
 .demonstration > svg > path {
   stroke: #ffe273b3;
   stroke-width: clamp(3px, .85cqw, 9px);
@@ -207,21 +207,58 @@
   stroke-linecap: round;
   fill: none;
 }
-.tracing {
+.hand-anchor {
+  display: block;
   position: absolute;
-  font-size: clamp(38px, 10cqw, 90px);
-  offset-anchor: 40% 8%;
-  offset-rotate: -24deg;
-  offset-distance: 50%;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
   z-index: 3;
-  filter: var(--drop);
-  animation: swipe 2.8s .21s infinite both;
+  pointer-events: none;
+  will-change: transform, opacity;
 }
-@keyframes swipe {
-  0% { offset-distance: 0%; opacity: 0; }
-  14%, 22% { offset-distance: 0%; opacity: 1; }
-  64% { offset-distance: 100%; opacity: 1; }
-  78%, 100% { offset-distance: 100%; opacity: 0; }
+.hand-motion {
+  display: block;
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+}
+.hand-sprite {
+  display: block;
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  filter: drop-shadow(1px 4px 4px #1d0b02a8);
+}
+.hand-sprite img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.hand-ring {
+  --ring: max(22px, calc(var(--stud) * 1.15));
+  display: block;
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--ring);
+  height: var(--ring);
+  margin: calc(var(--ring) * -.5) 0 0 calc(var(--ring) * -.5);
+  border-radius: 50%;
+  border: 2.5px solid #fff59e;
+  box-shadow: 0 0 10px #ffd84d;
+  opacity: 0;
+  pointer-events: none;
+}
+.tracing-ring {
+  transform: scale(.92);
+  transition: opacity .12s ease-out;
 }
 .sparks { width: 100%; height: 100%; pointer-events: none; }
 .core .sparks { width: 74%; }
@@ -454,20 +491,23 @@
 }
 .dial input::-webkit-slider-thumb { appearance: none; width: var(--knob); height: var(--knob); }
 .dial input::-moz-range-thumb { width: var(--knob); height: var(--knob); border: 0; }
-.tap-guide {
-  position: absolute;
-  z-index: 3;
-  font-size: clamp(36px, 8cqw, 68px);
-  pointer-events: none;
-  filter: var(--drop);
-  rotate: -20deg;
-  translate: -30% -4%;
-  transform-origin: 35% 5%;
-  animation: tap-guide 2.1s .35s both infinite;
+.tap-guide .hand-motion {
+  animation: hand-tap 2.1s .35s both infinite;
+}
+.tap-guide .hand-ring {
+  animation: hand-ring 2.1s .35s both infinite;
 }
 .wiring .link:focus { outline: none; }
-@keyframes tap-guide {
-  0%, 75%, 100% { opacity: 0; scale: 1.14; }
-  15%, 40% { opacity: 1; scale: 1; }
-  26%, 53% { opacity: 1; scale: .78; }
+@keyframes hand-tap {
+  0%, 75%, 100% { opacity: 0; transform: scale(1.14); }
+  15%, 40% { opacity: 1; transform: scale(1); }
+  26%, 53% { opacity: 1; transform: scale(.82); }
+}
+@keyframes hand-ring {
+  0%, 22%, 70%, 100% { opacity: 0; transform: scale(.55); }
+  26% { opacity: .95; transform: scale(.75); }
+  38% { opacity: 0; transform: scale(1.38); }
+  49% { opacity: 0; transform: scale(.55); }
+  53% { opacity: .95; transform: scale(.75); }
+  66% { opacity: 0; transform: scale(1.38); }
 }

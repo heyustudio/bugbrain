@@ -65,11 +65,25 @@ export function useBoard(brain: BrainGraph, onEdit: (graph: BrainGraph) => void,
 
   useLayoutEffect(() => {
     const el = board.current!;
-    const resize = () => setSize({ width: el.clientWidth, height: el.clientHeight });
-    const observer = new ResizeObserver(resize);
-    observer.observe(el);
+    const resize = () => {
+      const width = el.clientWidth;
+      const height = el.clientHeight;
+      if (width > 0 && height > 0) {
+        setSize(prev => prev.width === width && prev.height === height ? prev : { width, height });
+      }
+    };
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : undefined;
+    observer?.observe(el);
+    window.addEventListener('resize', resize);
+    window.addEventListener('orientationchange', resize);
+    window.visualViewport?.addEventListener('resize', resize);
     resize();
-    return () => observer.disconnect();
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', resize);
+      window.removeEventListener('orientationchange', resize);
+      window.visualViewport?.removeEventListener('resize', resize);
+    };
   }, []);
 
   function clear() {

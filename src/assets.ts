@@ -58,6 +58,7 @@ export const PRELOAD_MANIFEST: readonly PreloadItem[] = [
 
   // Wave 1c: Circuit board & sensor symbols
   { id: 'img-board', kind: 'image', path: 'assets/forest/board.webp', weight: 175, wave: 1 },
+  { id: 'img-hand', kind: 'image', path: 'assets/forest/hand.webp', weight: 12, wave: 1 },
   { id: 'img-hawk', kind: 'image', path: 'assets/forest/hawk.webp', weight: 46, wave: 1 },
   { id: 'img-dew', kind: 'image', path: 'assets/forest/dew.webp', weight: 7, wave: 1 },
   { id: 'img-berry', kind: 'image', path: 'assets/forest/berry.webp', weight: 16, wave: 1 },
