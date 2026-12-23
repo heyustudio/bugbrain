@@ -44,18 +44,42 @@ export function BoardTools({ level, brain, part, commit, preview, onEdit, onPaus
   return (
     <div className="meter" role="group" aria-label="Edit circuit" data-testid={`${part.kind}-inspector`}
       onPointerDownCapture={onPause} onKeyDownCapture={onPause}>
-      {scale && choices.length > 1 && (
+      {scale && choices.length > 1 && (scale.property === 'weight' ? (
+        <div className={`weights ${choices.length === 2 ? 'pair' : ''}`} role="group" aria-label="Wire sparks"
+          data-testid="weight-picker">
+          {choices.map((value, i) => {
+            const active = scale.value === value;
+            const label = `${value > 0 ? '+' : ''}${value} ${Math.abs(value) === 1 ? 'spark' : 'sparks'}`;
+            return (
+              <button key={value} type="button"
+                className={`weight-btn ${value < 0 ? 'negative' : 'positive'} ${active ? 'active' : ''} ${target === value ? 'goal' : ''}`}
+                data-testid={`weight-btn-${value}`}
+                aria-label={label} aria-pressed={active}
+                onClick={() => {
+                  sfx.tune(i);
+                  if (value !== scale.value) commit(tune(brain, part, value));
+                  else onDone();
+                }}>
+                <Sparks value={value} signed/>
+              </button>
+            );
+          })}
+        </div>
+      ) : (
         <div className={`dial ${scale.property}`} style={{
           '--mark': (100 * index / (choices.length - 1)) + '%',
         } as CSSProperties}>
           <div className="rail">
+            <span className="fill"/>
             {choices.map((value, i) =>
               <span key={value} className={`notch ${index === i ? 'active' : ''} ${target === value ? 'goal' : ''}`}
                 style={{ left: (100 * i / (choices.length - 1)) + '%' }}>
-                <Sparks value={value} signed={scale.property !== 'threshold'} slots={scale.property === 'threshold'}/>
+                <Sparks value={value} slots/>
               </span>
             )}
-            <span className="thumb"/>
+            <span className="thumb">
+              <Sparks value={choices[index]} slots filled={choices[index]}/>
+            </span>
           </div>
           <input type="range" min={0} max={choices.length - 1} step={1} value={index}
             data-testid={`${scale.property}-slider`} aria-label={scale.property}
@@ -78,12 +102,11 @@ export function BoardTools({ level, brain, part, commit, preview, onEdit, onPaus
             onPointerUp={e => { if (sliding.current && e.isPrimary) finish(e.currentTarget.valueAsNumber); }}
             onPointerCancel={() => finish()}/>
         </div>
-      )}
+      ))}
       {canLoop && node && <Round icon="loop" tone="green" label="Loop back"
         onClick={() => commit({ ...brain, wires: [...brain.wires, wire(node.id, node.id)] }, 'connect')}/>}
       <Round label={part.kind === 'wire' ? 'Remove wire' : 'Remove block'} icon="bin"
         data-testid={`delete-${part.kind}-btn`} onClick={() => commit(discard(brain, part), 'remove')}/>
-      <Round icon="check" tone="green" label="Done" onClick={onDone}/>
     </div>
   );
 }
