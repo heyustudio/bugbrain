@@ -90,7 +90,11 @@
 .map .current .marker { filter: var(--drop) drop-shadow(0 0 12px #fff396); }
 .map .stop:disabled {
   scale: .78;
-  filter: saturate(.62) brightness(.86);
+  /* WebKit clips locked markers when the button and marker both have filters. */
+  filter: none;
+}
+.map .stop:disabled .marker {
+  filter: var(--drop) saturate(.62) brightness(.86);
 }
 .map .seal {
   position: absolute;
